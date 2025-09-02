@@ -1,0 +1,573 @@
+/* ZeeWay Client Area Styles */
+
+.zeeway-client {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: #495057;
+}
+
+/* Service Panels */
+.service-panel {
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+    margin-bottom: 30px;
+    overflow: hidden;
+}
+
+.service-panel:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+}
+
+.service-panel .panel-heading {
+    background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+    color: white;
+    padding: 20px;
+    border: none;
+}
+
+.service-panel .panel-heading h4 {
+    margin: 0;
+    font-weight: 600;
+    font-size: 1.2em;
+}
+
+.service-panel .panel-heading small {
+    opacity: 0.9;
+    font-size: 0.9em;
+}
+
+.service-panel .panel-body {
+    padding: 25px;
+    background: #ffffff;
+}
+
+/* Service Status Indicators */
+.service-panel .label {
+    font-size: 0.75em;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-weight: 600;
+}
+
+/* Backup Status */
+.backup-status {
+    margin: 15px 0;
+    padding: 12px;
+    border-radius: 6px;
+    background: #f8f9fa;
+    border-left: 4px solid #e9ecef;
+}
+
+.backup-status.protected {
+    background: #d4edda;
+    border-left-color: #28a745;
+    color: #155724;
+}
+
+.backup-status.unprotected {
+    background: #f8d7da;
+    border-left-color: #dc3545;
+    color: #721c24;
+}
+
+.backup-status strong {
+    display: block;
+    margin-bottom: 5px;
+}
+
+/* Service Actions */
+.service-actions {
+    margin-top: 20px;
+    padding-top: 15px;
+    border-top: 1px solid #e9ecef;
+}
+
+.service-actions .btn {
+    margin-right: 8px;
+    margin-bottom: 8px;
+    border-radius: 6px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.service-actions .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+
+/* Cross-sell Widgets */
+.backup-crosssell {
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    margin-bottom: 30px;
+    overflow: hidden;
+}
+
+.backup-crosssell .panel-heading {
+    background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%);
+    color: #856404;
+    padding: 15px 20px;
+}
+
+.backup-crosssell .panel-body {
+    padding: 25px;
+}
+
+.backup-crosssell .suggested-products {
+    background: #fff3cd;
+    border: 1px solid #ffeaa7;
+    border-radius: 6px;
+    padding: 15px;
+    margin: 15px 0;
+}
+
+.backup-crosssell .suggested-products ul {
+    margin-bottom: 0;
+}
+
+/* Diagnostic Interface */
+.diagnostic-results-container {
+    margin-top: 20px;
+}
+
+.diagnostic-results-container .alert {
+    border-radius: 8px;
+    border: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.diagnostic-results-container .panel-group {
+    margin-top: 20px;
+}
+
+.diagnostic-results-container .panel {
+    border-radius: 6px;
+    margin-bottom: 15px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.diagnostic-results-container .panel-heading {
+    border-radius: 6px 6px 0 0;
+    padding: 15px 20px;
+}
+
+.diagnostic-results-container .panel-heading .panel-title {
+    font-size: 1em;
+    font-weight: 600;
+}
+
+.diagnostic-results-container .panel-heading .panel-title a {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+
+.diagnostic-results-container .panel-heading .panel-title a:hover {
+    text-decoration: none;
+    color: inherit;
+}
+
+.diagnostic-results-container .panel-heading i {
+    margin-right: 8px;
+}
+
+.diagnostic-results-container .panel-body {
+    padding: 20px;
+}
+
+.diagnostic-results-container .table {
+    margin-bottom: 0;
+}
+
+.diagnostic-results-container .table td {
+    border-top: 1px solid #e9ecef;
+    padding: 8px 12px;
+    vertical-align: middle;
+}
+
+.diagnostic-results-container .table td:first-child {
+    font-weight: 600;
+    color: #495057;
+    width: 30%;
+}
+
+/* Progress Indicators */
+.zeeway-progress {
+    background: #e9ecef;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 20px 0;
+    height: 30px;
+}
+
+.zeeway-progress-bar {
+    background: linear-gradient(90deg, #007bff 0%, #0056b3 100%);
+    height: 100%;
+    transition: width 0.6s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.zeeway-progress-bar.progress-bar-striped {
+    background-image: linear-gradient(45deg, rgba(255,255,255,.15) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.15) 50%, rgba(255,255,255,.15) 75%, transparent 75%, transparent);
+    background-size: 1rem 1rem;
+}
+
+.zeeway-progress-bar.active {
+    animation: progress-bar-stripes 1s linear infinite;
+}
+
+@keyframes progress-bar-stripes {
+    from { background-position: 1rem 0; }
+    to { background-position: 0 0; }
+}
+
+/* Loading States */
+.zeeway-loading {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.6);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.zeeway-loading-content {
+    background: white;
+    padding: 40px;
+    border-radius: 12px;
+    text-align: center;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.3);
+    max-width: 400px;
+    margin: 20px;
+}
+
+.zeeway-loading-content i {
+    font-size: 2.5em;
+    color: #007bff;
+    margin-bottom: 20px;
+}
+
+.zeeway-loading-content p {
+    margin: 0;
+    font-size: 1.1em;
+    color: #495057;
+}
+
+/* Modal Enhancements */
+.modal-content {
+    border-radius: 12px;
+    border: none;
+    box-shadow: 0 16px 64px rgba(0,0,0,0.3);
+}
+
+.modal-header {
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    border-radius: 12px 12px 0 0;
+    border-bottom: 1px solid #dee2e6;
+    padding: 20px 25px;
+}
+
+.modal-title {
+    font-weight: 600;
+    color: #495057;
+}
+
+.modal-body {
+    padding: 25px;
+}
+
+.modal-footer {
+    padding: 20px 25px;
+    border-top: 1px solid #dee2e6;
+    background: #f8f9fa;
+    border-radius: 0 0 12px 12px;
+}
+
+/* Backup Cross-sell Page */
+.backup-benefits {
+    margin: 25px 0;
+}
+
+.backup-benefits .col-md-6 {
+    margin-bottom: 20px;
+}
+
+.backup-benefits ul {
+    list-style: none;
+    padding: 0;
+}
+
+.backup-benefits li {
+    margin-bottom: 12px;
+    padding-left: 30px;
+    position: relative;
+}
+
+.backup-benefits li i {
+    position: absolute;
+    left: 0;
+    top: 2px;
+    font-size: 1.1em;
+}
+
+.risk-scenarios {
+    margin: 30px 0;
+}
+
+.risk-scenarios .col-md-4 {
+    margin-bottom: 25px;
+}
+
+.risk-scenarios .text-center {
+    padding: 20px;
+    border-radius: 8px;
+    background: #f8f9fa;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.risk-scenarios i {
+    margin-bottom: 15px;
+}
+
+.risk-scenarios h6 {
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: #495057;
+}
+
+.backup-product {
+    padding: 20px;
+    border: 2px solid #e9ecef;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    background: #ffffff;
+    transition: all 0.3s ease;
+}
+
+.backup-product:hover {
+    border-color: #28a745;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.backup-product h5 {
+    color: #495057;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+/* FAQ Accordion */
+.panel-group .panel {
+    border-radius: 6px;
+    margin-bottom: 10px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.panel-group .panel-heading {
+    border-radius: 6px 6px 0 0;
+    background: #f8f9fa;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.panel-group .panel-title {
+    font-size: 0.95em;
+    font-weight: 600;
+}
+
+.panel-group .panel-title a {
+    display: block;
+    padding: 15px 20px;
+    text-decoration: none;
+    color: #495057;
+}
+
+.panel-group .panel-title a:hover {
+    text-decoration: none;
+    color: #007bff;
+}
+
+.panel-group .panel-body {
+    padding: 20px;
+    background: white;
+    border-radius: 0 0 6px 6px;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .service-panel .panel-heading {
+        padding: 15px;
+    }
+    
+    .service-panel .panel-body {
+        padding: 20px 15px;
+    }
+    
+    .service-actions .btn {
+        width: 100%;
+        margin-right: 0;
+        margin-bottom: 10px;
+    }
+    
+    .backup-crosssell .panel-body {
+        padding: 20px 15px;
+    }
+    
+    .risk-scenarios .col-md-4 {
+        margin-bottom: 20px;
+    }
+    
+    .zeeway-loading-content {
+        margin: 10px;
+        padding: 30px 20px;
+    }
+    
+    .modal-body {
+        padding: 20px 15px;
+    }
+    
+    .diagnostic-results-container .panel-body {
+        padding: 15px;
+    }
+}
+
+/* Dark Mode Support */
+@media (prefers-color-scheme: dark) {
+    .zeeway-client {
+        color: #e2e8f0;
+    }
+    
+    .service-panel {
+        background: #2d3748;
+        border-color: #4a5568;
+    }
+    
+    .service-panel .panel-body {
+        background: #2d3748;
+    }
+    
+    .backup-status {
+        background: #4a5568;
+        color: #e2e8f0;
+    }
+    
+    .backup-status.protected {
+        background: #276749;
+        color: #9ae6b4;
+    }
+    
+    .backup-status.unprotected {
+        background: #742a2a;
+        color: #feb2b2;
+    }
+    
+    .modal-content {
+        background: #2d3748;
+        color: #e2e8f0;
+    }
+    
+    .modal-header {
+        background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%);
+        border-bottom-color: #4a5568;
+    }
+    
+    .modal-footer {
+        background: #4a5568;
+        border-top-color: #4a5568;
+    }
+}
+
+/* Animation Classes */
+.fadeIn {
+    animation: fadeIn 0.5s ease-in;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.slideUp {
+    animation: slideUp 0.4s ease-out;
+}
+
+@keyframes slideUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.bounce {
+    animation: bounce 0.6s ease-out;
+}
+
+@keyframes bounce {
+    0%, 20%, 53%, 80%, 100% { transform: translate3d(0,0,0); }
+    40%, 43% { transform: translate3d(0,-10px,0); }
+    70% { transform: translate3d(0,-5px,0); }
+    90% { transform: translate3d(0,-2px,0); }
+}
+
+/* Utility Classes */
+.zeeway-border-radius {
+    border-radius: 8px !important;
+}
+
+.zeeway-shadow {
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1) !important;
+}
+
+.zeeway-shadow-lg {
+    box-shadow: 0 8px 32px rgba(0,0,0,0.15) !important;
+}
+
+.zeeway-text-primary {
+    color: #007bff !important;
+}
+
+.zeeway-text-success {
+    color: #28a745 !important;
+}
+
+.zeeway-text-warning {
+    color: #ffc107 !important;
+}
+
+.zeeway-text-danger {
+    color: #dc3545 !important;
+}
+
+.zeeway-bg-light {
+    background-color: #f8f9fa !important;
+}
+
+.zeeway-bg-primary {
+    background-color: #007bff !important;
+    color: white !important;
+}
+
+.zeeway-gradient-primary {
+    background: linear-gradient(135deg, #007bff 0%, #0056b3 100%) !important;
+    color: white !important;
+}
+
+.zeeway-gradient-success {
+    background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%) !important;
+    color: white !important;
+}
+
+.zeeway-gradient-warning {
+    background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%) !important;
+    color: #856404 !important;
+}

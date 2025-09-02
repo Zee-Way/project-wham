@@ -1,0 +1,818 @@
+/* ZeeWay Admin Styles */
+
+.zeeway-admin {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* Dashboard Cards */
+.zeeway-admin .panel {
+    border-radius: 6px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    transition: box-shadow 0.3s ease;
+}
+
+.zeeway-admin .panel:hover {
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+}
+
+.zeeway-admin .panel-heading {
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    border-bottom: 1px solid #dee2e6;
+    border-radius: 6px 6px 0 0;
+}
+
+.zeeway-admin .panel-heading h4 {
+    margin: 0;
+    font-weight: 600;
+    color: #495057;
+}
+
+/* Status Indicators */
+.zeeway-status-ok {
+    color: #28a745;
+    font-weight: bold;
+}
+
+.zeeway-status-warning {
+    color: #ffc107;
+    font-weight: bold;
+}
+
+.zeeway-status-error {
+    color: #dc3545;
+    font-weight: bold;
+}
+
+.zeeway-status-unknown {
+    color: #6c757d;
+    font-weight: bold;
+}
+
+/* Health Check Cards */
+.health-check-card {
+    border: 2px solid #e9ecef;
+    border-radius: 8px;
+    padding: 20px;
+    text-align: center;
+    background: #ffffff;
+    transition: all 0.3s ease;
+    margin-bottom: 20px;
+}
+
+.health-check-card:hover {
+    border-color: #007bff;
+    transform: translateY(-2px);
+}
+
+.health-check-card.status-ok {
+    border-color: #28a745;
+    background: linear-gradient(135deg, #d4edda 0%, #ffffff 100%);
+}
+
+.health-check-card.status-warning {
+    border-color: #ffc107;
+    background: linear-gradient(135deg, #fff3cd 0%, #ffffff 100%);
+}
+
+.health-check-card.status-error {
+    border-color: #dc3545;
+    background: linear-gradient(135deg, #f8d7da 0%, #ffffff 100%);
+}
+
+.health-check-card h6 {
+    margin-bottom: 15px;
+    font-weight: 600;
+    color: #495057;
+}
+
+.health-status {
+    margin: 15px 0;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Price Rules Table */
+.zeeway-admin .table th {
+    background-color: #f8f9fa;
+    font-weight: 600;
+    color: #495057;
+    border-top: none;
+}
+
+.zeeway-admin .table td {
+    vertical-align: middle;
+}
+
+.zeeway-admin .table-hover tbody tr:hover {
+    background-color: #f1f3f4;
+}
+
+/* Pricing Simulation Modal */
+.simulation-results {
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+.simulation-item {
+    border: 1px solid #e9ecef;
+    border-radius: 6px;
+    padding: 15px;
+    margin-bottom: 15px;
+    background: #ffffff;
+}
+
+.simulation-item.price-increase {
+    border-left: 4px solid #dc3545;
+}
+
+.simulation-item.price-decrease {
+    border-left: 4px solid #28a745;
+}
+
+.simulation-item.no-change {
+    border-left: 4px solid #6c757d;
+}
+
+.price-change {
+    font-size: 1.1em;
+    font-weight: bold;
+}
+
+.price-change.positive {
+    color: #dc3545;
+}
+
+.price-change.negative {
+    color: #28a745;
+}
+
+/* Secrets Vault */
+.secret-masked {
+    font-family: 'Courier New', monospace;
+    background: #f8f9fa;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 0.9em;
+}
+
+.secret-revealed {
+    font-family: 'Courier New', monospace;
+    background: #fff3cd;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #ffc107;
+    word-break: break-all;
+    max-width: 100%;
+    overflow-wrap: break-word;
+}
+
+.rotation-overdue {
+    background-color: #f8d7da !important;
+    border-left: 4px solid #dc3545;
+}
+
+.rotation-due-soon {
+    background-color: #fff3cd !important;
+    border-left: 4px solid #ffc107;
+}
+
+/* Snippets */
+.snippet-preview {
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 6px;
+    padding: 15px;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+.token-btn {
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.token-btn:hover {
+    background-color: #007bff;
+    color: white;
+    transform: scale(1.05);
+}
+
+.snippet-template-editor {
+    font-family: 'Courier New', monospace;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+/* Loading Overlays */
+.zeeway-loading {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.zeeway-loading-content {
+    background: white;
+    padding: 30px;
+    border-radius: 8px;
+    text-align: center;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+}
+
+.zeeway-loading-spinner {
+    font-size: 2em;
+    margin-bottom: 15px;
+    color: #007bff;
+}
+
+/* Progress Bars */
+.zeeway-progress {
+    background: #e9ecef;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 20px 0;
+}
+
+.zeeway-progress-bar {
+    background: linear-gradient(90deg, #007bff 0%, #0056b3 100%);
+    height: 20px;
+    transition: width 0.3s ease;
+    border-radius: 10px;
+    position: relative;
+}
+
+.zeeway-progress-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: white;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+/* Account Management */
+.account-card {
+    border: 1px solid #e9ecef;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+    background: white;
+    transition: all 0.3s ease;
+}
+
+.account-card.default-account {
+    border-color: #007bff;
+    background: linear-gradient(135deg, #e3f2fd 0%, #ffffff 100%);
+}
+
+.account-card:hover {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    transform: translateY(-2px);
+}
+
+.account-status {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.85em;
+    font-weight: 600;
+}
+
+.account-status.connected {
+    background: #d4edda;
+    color: #155724;
+}
+
+.account-status.disconnected {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+.account-status.unknown {
+    background: #e2e3e5;
+    color: #383d41;
+}
+
+/* IP Address Display */
+.ip-address {
+    font-family: 'Courier New', monospace;
+    background: #f8f9fa;
+    padding: 4px 8px;
+    border-radius: 4px;
+    border: 1px solid #e9ecef;
+    display: inline-block;
+}
+
+/* Form Enhancements */
+.zeeway-admin .form-group label {
+    font-weight: 600;
+    color: #495057;
+    margin-bottom: 8px;
+}
+
+.zeeway-admin .form-control {
+    border-radius: 6px;
+    border: 1px solid #ced4da;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.zeeway-admin .form-control:focus {
+    border-color: #007bff;
+    box-shadow: 0 0 0 0.2rem rgba(0,123,255,0.25);
+}
+
+.zeeway-admin .btn {
+    border-radius: 6px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.zeeway-admin .btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+}
+
+/* Alert Enhancements */
+.zeeway-admin .alert {
+    border-radius: 8px;
+    border: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.zeeway-admin .alert-success {
+    background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+    color: #155724;
+}
+
+.zeeway-admin .alert-warning {
+    background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
+    color: #856404;
+}
+
+.zeeway-admin .alert-danger {
+    background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
+    color: #721c24;
+}
+
+.zeeway-admin .alert-info {
+    background: linear-gradient(135deg, #d1ecf1 0%, #bee5eb 100%);
+    color: #0c5460;
+}
+
+/* Mobile Responsiveness */
+@media (max-width: 768px) {
+    .zeeway-admin .panel-heading h4 {
+        font-size: 1.1em;
+    }
+    
+    .health-check-card {
+        padding: 15px;
+        margin-bottom: 15px;
+    }
+    
+    .zeeway-admin .btn-group {
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .zeeway-admin .btn-group .btn {
+        margin-bottom: 5px;
+        border-radius: 6px !important;
+    }
+    
+    .zeeway-admin .table-responsive {
+        font-size: 0.9em;
+    }
+}
+
+/* Improved Light Theme for Better Readability */
+.zeeway-admin .panel {
+    background-color: #ffffff;
+    border: 1px solid #e9ecef;
+}
+
+.zeeway-admin .panel-heading {
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    color: #495057;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.zeeway-admin .table {
+    background-color: #ffffff;
+    color: #212529;
+}
+
+.zeeway-admin .table th {
+    background-color: #f8f9fa;
+    color: #495057;
+    border-bottom: 2px solid #dee2e6;
+}
+
+.zeeway-admin .table td {
+    background-color: #ffffff;
+    color: #212529;
+    border-top: 1px solid #dee2e6;
+}
+
+.zeeway-admin .form-control {
+    background-color: #ffffff;
+    border: 1px solid #ced4da;
+    color: #495057;
+}
+
+.zeeway-admin .form-control:focus {
+    background-color: #ffffff;
+    border-color: #80bdff;
+    color: #495057;
+}
+
+/* Animation Classes */
+.fadeIn {
+    animation: fadeIn 0.5s ease-in;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.slideDown {
+    animation: slideDown 0.3s ease-out;
+}
+
+@keyframes slideDown {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Utility Classes */
+.zeeway-text-muted {
+    color: #6c757d !important;
+}
+
+.zeeway-text-primary {
+    color: #007bff !important;
+}
+
+.zeeway-text-success {
+    color: #28a745 !important;
+}
+
+.zeeway-text-warning {
+    color: #ffc107 !important;
+}
+
+.zeeway-text-danger {
+    color: #dc3545 !important;
+}
+
+.zeeway-bg-light {
+    background-color: #f8f9fa !important;
+}
+
+.zeeway-border-radius {
+    border-radius: 6px !important;
+}
+
+.zeeway-shadow {
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1) !important;
+}
+
+.zeeway-shadow-lg {
+    box-shadow: 0 8px 32px rgba(0,0,0,0.15) !important;
+}
+
+/* ====================================================================
+   ENHANCED UX FEATURES & MOBILE RESPONSIVENESS
+   ==================================================================== */
+
+/* Bulk Actions & Enhanced Table Features */
+.bulk-actions {
+    animation: slideDown 0.3s ease-out;
+    border-radius: 4px;
+    margin-bottom: 15px;
+}
+
+@keyframes slideDown {
+    from { opacity: 0; max-height: 0; }
+    to { opacity: 1; max-height: 200px; }
+}
+
+.bulk-actions .alert {
+    margin: 0;
+    padding: 10px 15px;
+    border-left: 4px solid #3498db;
+}
+
+.table-responsive.scrolled {
+    box-shadow: inset -10px 0 10px -10px rgba(0,0,0,0.1);
+}
+
+.table th i.fa-sort,
+.table th i.fa-sort-up,
+.table th i.fa-sort-down {
+    margin-left: 5px;
+    transition: all 0.2s ease;
+    opacity: 0.5;
+}
+
+.table th i.fa-sort:hover,
+.table th i.fa-sort-up,
+.table th i.fa-sort-down {
+    opacity: 1 !important;
+    color: #3498db;
+}
+
+.table tbody tr:hover {
+    background-color: #f8f9fa;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    transition: all 0.2s ease;
+}
+
+/* Enhanced Forms & Input Styling */
+.form-control:focus {
+    border-color: #3498db;
+    box-shadow: 0 0 0 0.2rem rgba(52, 152, 219, 0.25);
+    transform: translateY(-1px);
+    transition: all 0.2s ease;
+}
+
+.help-block {
+    margin-top: 8px;
+    font-size: 12px;
+}
+
+.help-block .fa {
+    margin-right: 4px;
+}
+
+.loading-spinner {
+    margin-left: 8px;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+/* Contextual Help & Tooltips */
+[data-toggle="tooltip"] {
+    cursor: help;
+    transition: color 0.2s ease;
+}
+
+[data-toggle="tooltip"]:hover {
+    color: #3498db;
+}
+
+.tooltip-inner {
+    max-width: 250px;
+    padding: 8px 12px;
+    text-align: left;
+    line-height: 1.4;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+
+/* Status Badges */
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.status-online { color: #27ae60; }
+.status-warning { color: #f39c12; }
+.status-error { color: #e74c3c; }
+.status-offline { color: #95a5a6; }
+
+/* Enhanced Mobile Responsiveness */
+@media (max-width: 768px) {
+    .table-responsive {
+        font-size: 13px;
+    }
+    
+    .table th,
+    .table td {
+        padding: 8px 4px;
+        white-space: nowrap;
+    }
+    
+    .btn-group-sm .btn {
+        padding: 4px 8px;
+        font-size: 11px;
+    }
+    
+    .bulk-actions .btn-group {
+        display: block;
+        width: 100%;
+    }
+    
+    .bulk-actions .btn {
+        width: 100%;
+        margin-bottom: 5px;
+    }
+    
+    .panel-heading .row [class*="col-"] {
+        margin-bottom: 10px;
+    }
+    
+    .modal-dialog {
+        margin: 10px;
+    }
+}
+
+@media (max-width: 480px) {
+    .panel-body {
+        padding: 10px;
+    }
+    
+    .form-group {
+        margin-bottom: 15px;
+    }
+    
+    .input-group {
+        display: block;
+    }
+    
+    .input-group .form-control,
+    .input-group-btn .btn {
+        width: 100%;
+        border-radius: 4px;
+        margin-bottom: 5px;
+    }
+}
+
+/* ====================================================================
+   REAL-TIME UPDATES & CONTEXTUAL HELP SYSTEM
+   ==================================================================== */
+
+/* Real-time indicator */
+.real-time-indicator {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    z-index: 1040;
+    transition: all 0.3s ease;
+}
+
+.real-time-indicator.active {
+    background: rgba(46, 204, 113, 0.9);
+    transform: scale(1.05);
+}
+
+.updated-cell, .updated-indicator {
+    background-color: #d4edda !important;
+    transition: background-color 2s ease;
+}
+
+/* Help overlay system */
+.zeeway-help-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1050;
+}
+
+.help-overlay-backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.help-overlay-content {
+    position: relative;
+    background: white;
+    margin: 50px auto;
+    max-width: 800px;
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+}
+
+.help-overlay-header {
+    padding: 20px 25px;
+    border-bottom: 1px solid #e5e5e5;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.help-overlay-header h4 {
+    margin: 0;
+    color: #333;
+}
+
+.help-overlay-body {
+    padding: 25px;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.help-section {
+    margin-bottom: 25px;
+}
+
+.help-section h5 {
+    color: #2c3e50;
+    margin-bottom: 10px;
+    font-weight: 600;
+}
+
+.help-section ul {
+    margin-bottom: 0;
+    padding-left: 20px;
+}
+
+.help-section li {
+    margin-bottom: 8px;
+    line-height: 1.5;
+}
+
+.help-overlay-footer {
+    padding: 20px 25px;
+    border-top: 1px solid #e5e5e5;
+    text-align: right;
+}
+
+.help-overlay-footer .btn {
+    margin-left: 10px;
+}
+
+/* Guided tour styles */
+.tour-tooltip {
+    position: absolute;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    max-width: 300px;
+    z-index: 1060;
+}
+
+.tour-tooltip-header {
+    padding: 12px 15px;
+    border-bottom: 1px solid #e5e5e5;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.tour-tooltip-header h5 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #333;
+}
+
+.tour-step-counter {
+    font-size: 11px;
+    color: #666;
+    background: #f8f9fa;
+    padding: 2px 8px;
+    border-radius: 10px;
+}
+
+.tour-tooltip-content {
+    padding: 15px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #555;
+}
+
+.tour-tooltip-footer {
+    padding: 10px 15px;
+    border-top: 1px solid #e5e5e5;
+    text-align: right;
+}
+
+.tour-tooltip-footer .btn {
+    margin-left: 8px;
+    font-size: 12px;
+    padding: 4px 12px;
+}
+
+.tour-highlight {
+    position: relative;
+    z-index: 1055;
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.5) !important;
+    border-radius: 4px;
+}
