@@ -29,9 +29,7 @@ if (typeof window.whmcsTokenInjection !== 'undefined') {
     </nav>
 
     <div class="row">
-        <div class="col-md-12">
-            <h3>LogicBoxes/ResellerClub Accounts Management</h3>
-            
+        <div class="col-md-12">        
             {if $smarty.session.zeeway_success}
                 <div class="alert alert-success alert-dismissible">
                     <button type="button" class="close" data-dismiss="alert">&times;</button>
@@ -78,7 +76,7 @@ if (typeof window.whmcsTokenInjection !== 'undefined') {
                     </div>
                 </div>
                 <div class="panel-body">
-                    {if $accounts|@count > 0}
+                    {if count($accounts) gt 0}
                         <!-- Bulk Actions Bar -->
                         <div class="bulk-actions" id="bulk-actions" style="display: none; margin-bottom: 15px;">
                             <div class="alert alert-info">
@@ -116,38 +114,38 @@ if (typeof window.whmcsTokenInjection !== 'undefined') {
                                 </thead>
                                 <tbody>
                                     {foreach $accounts as $account}
-                                        <tr data-account-id="{$account->id}">
+                                        <tr data-account-id="{$account.id}">
                                             <td>
                                                 <input type="checkbox" name="selected_accounts[]" 
-                                                       value="{$account->id}" class="account-checkbox"
+                                                       value="{$account.id}" class="account-checkbox"
                                                        onchange="updateBulkActions()">
                                             </td>
                                             <td>
-                                                <strong>{$account->label}</strong>
-                                                {if $account->is_test_mode}
+                                                <strong>{$account.name}</strong>
+                                                {if $account.is_test_mode}
                                                     <span class="label label-warning">Test Mode</span>
                                                 {/if}
                                             </td>
-                                            <td>{$account->reseller_id}</td>
+                                            <td>{$account.reseller_id}</td>
                                             <td>
-                                                {if $account->is_default}
+                                                {if $account.is_default}
                                                     <span class="label label-primary">Default</span>
                                                 {/if}
                                             </td>
                                             <td>
-                                                {if $account->last_ip_check_at}
-                                                    {$account->last_ip_check_at}
+                                                {if $account.last_ip_check_at}
+                                                    {$account.last_ip_check_at}
                                                 {else}
                                                     <span class="text-muted">Never</span>
                                                 {/if}
                                             </td>
                                             <td>
                                                 <div class="btn-group" role="group">
-                                                    <button type="button" class="btn btn-sm btn-default" onclick="editAccount({$account->id})" 
+                                                    <button type="button" class="btn btn-sm btn-default" onclick="editAccount({$account.id})" 
                                                             data-toggle="tooltip" title="Edit account settings">
                                                         <i class="fa fa-edit"></i>
                                                     </button>
-                                                    <button type="button" class="btn btn-sm btn-success" onclick="testAccount({$account->id})" 
+                                                    <button type="button" class="btn btn-sm btn-success" onclick="testAccount({$account.id})" 
                                                             data-toggle="tooltip" title="Test API connection">
                                                         <i class="fa fa-plug"></i>
                                                     </button>
@@ -158,15 +156,15 @@ if (typeof window.whmcsTokenInjection !== 'undefined') {
                                                             <i class="fa fa-ellipsis-h"></i> <span class="caret"></span>
                                                         </button>
                                                         <ul class="dropdown-menu dropdown-menu-right">
-                                                            {if !$account->is_default}
+                                                            {if !$account.is_default}
                                                                 <li>
-                                                                    <a href="javascript:void(0)" onclick="setDefault({$account->id})">
+                                                                    <a href="javascript:void(0)" onclick="setDefault({$account.id})">
                                                                         <i class="fa fa-star"></i> Set as Default
                                                                     </a>
                                                                 </li>
                                                             {/if}
                                                             <li>
-                                                                <a href="javascript:void(0)" onclick="deleteAccount({$account->id})" 
+                                                                <a href="javascript:void(0)" onclick="deleteAccount({$account.id})" 
                                                                    style="color: #d9534f;">
                                                                     <i class="fa fa-trash"></i> Delete Account
                                                                 </a>

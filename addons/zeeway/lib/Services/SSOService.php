@@ -4,19 +4,125 @@ namespace ZeeWay\Services;
 
 use ZeeWay\Api\LogicBoxes;
 use ZeeWay\Models\Account;
-use WHMCS\Database\Capsule;
+use ZeeWay\Models\SsoToken;
+use ZeeWay\Models\AclRole;
+use Exception;
+
+// Import WHMCS Capsule if available
+if (class_exists('\WHMCS\Database\Capsule')) {
+    class_alias('\WHMCS\Database\Capsule', 'Capsule');
+}
 
 class SSOService
 {
+    /**
+     * Get database connection
+     */
+    private function getDb() {
+        if (class_exists('\WHMCS\Database\Capsule')) {
+            return '\WHMCS\Database\Capsule';
+        }
+        
+        // Fallback - this should not happen in modern WHMCS
+        throw new Exception('WHMCS Database not available');
+    }
+    
+    /**
+     * Log activity with fallback handling
+     */
+    private function logActivity($description, $userid = null, $adminid = null) {
+        if (function_exists('logActivity')) {
+            logActivity($description, $userid, $adminid);
+        } else {
+            // Fallback logging to database
+            try {
+                $this->getDb()::table('tblactivitylog')->insert([
+                    'date' => date('Y-m-d H:i:s'),
+                    'description' => $description,
+                    'user' => $userid ?: '',
+                    'ipaddr' => $_SERVER['REMOTE_ADDR'] ?? ''
+                ]);
+            } catch (Exception $e) {
+                // Silent fail for logging
+            }
+        }
+    }
+    
+    /**
+     * Check if user has permission to access SSO for a service
+     */
+    private function checkSSOPermissions($userId, $serviceId, $type = 'client')
+    {
+        try {
+            // For client access, check if user owns the service
+            if ($type === 'client') {
+                // Use WHMCS database directly
+                $db = $this->getDb();
+                if (class_exists('\WHMCS\Database\Capsule')) {
+                    $service = $db::table('tblhosting')
+                        ->where('id', $serviceId)
+                        ->where('userid', $userId)
+                        ->where('domainstatus', 'Active')
+                        ->first();
+                } else {
+                    // This fallback should not be needed in modern WHMCS
+                    $service = null;
+                }
+                
+                return $service !== null;
+            }
+            
+            // For admin access, check if admin has SSO permissions
+            if ($type === 'admin') {
+                $adminId = $_SESSION['adminid'] ?? null;
+                if (!$adminId) {
+                    return false;
+                }
+                
+                // Check ACL permissions using our enhanced AclRole model
+                try {
+                    $hasPermission = AclRole::checkPermission('zw.sso.access', $adminId);
+                    return $hasPermission;
+                } catch (Exception $e) {
+                    // Fallback to basic admin check
+                    $db = $this->getDb();
+                    $admin = $db::table('tbladmins')
+                        ->where('id', $adminId)
+                        ->where('disabled', 0)
+                        ->first();
+                    
+                    return $admin !== null;
+                }
+            }
+            
+            return false;
+        } catch (Exception $e) {
+            // Log permission check error and deny access
+            if (function_exists('logActivity')) {
+                $this->logActivity('ZeeWay SSO Permission Check Error: ' . $e->getMessage());
+            }
+            return false;
+        }
+    }
     public function generatePanelSSO($serviceId, $orderID)
     {
         try {
             // Get the service details
-            $service = Capsule::table('tblhosting')->where('id', $serviceId)->first();
+            $db = $this->getDb();
+            $service = $db::table('tblhosting')->where('id', $serviceId)->first();
             if (!$service) {
                 return [
                     'success' => false,
                     'error' => 'Service not found'
+                ];
+            }
+
+            // Check ACL permissions for client access
+            if (!$this->checkSSOPermissions($service->userid, $serviceId, 'client')) {
+                $this->logActivity('ZeeWay SSO Access Denied - Insufficient permissions', $service->userid);
+                return [
+                    'success' => false,
+                    'error' => 'Access denied - insufficient permissions'
                 ];
             }
             
@@ -32,23 +138,46 @@ class SSOService
             // Initialize LogicBoxes API
             $api = new LogicBoxes($account->getApiKey(), $account->reseller_id);
             
-            // Generate SSO token
+            // Generate SSO token from LogicBoxes
             $result = $api->generateSSOToken($orderID);
             
             if (isset($result['sso_url']) || isset($result['token'])) {
                 $ssoUrl = $result['sso_url'] ?? ('https://panel.logicboxes.com/login?token=' . $result['token']);
                 
-                // Log successful SSO generation
-                logActivity('ZeeWay SSO Token Generated', $service->userid);
+                // Create tracked token using new model
+                $tokenData = SsoToken::createToken(
+                    $serviceId,
+                    $service->userid,
+                    ($result['token'] ?? null),
+                    $ssoUrl,
+                    [
+                        'order_id' => $orderID,
+                        'token_type' => 'client',
+                        'client_ip' => $_SERVER['REMOTE_ADDR'] ?? null,
+                        'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? null
+                    ]
+                );
                 
-                return [
-                    'success' => true,
-                    'sso_url' => $ssoUrl,
-                    'token' => $result['token'] ?? null
-                ];
+                if ($tokenData) {
+                    // Log successful SSO generation
+                    $this->logActivity('ZeeWay Panel SSO Token Generated - Service: ' . $serviceId . ', Order: ' . $orderID, $service->userid);
+                    
+                    return [
+                        'success' => true,
+                        'sso_url' => $ssoUrl,
+                        'token' => $tokenData['token_hash'],
+                        'expires_at' => $tokenData['expires_at']
+                    ];
+                } else {
+                    $this->logActivity('ZeeWay SSO Token Creation Failed - Service: ' . $serviceId, $service->userid);
+                    return [
+                        'success' => false,
+                        'error' => 'Failed to create SSO token record'
+                    ];
+                }
             } else {
                 $error = $result['message'] ?? 'Unknown SSO generation error';
-                logActivity('ZeeWay SSO Generation Failed: ' . $error, $service->userid);
+                $this->logActivity('ZeeWay SSO Generation Failed: ' . $error, $service->userid);
                 
                 return [
                     'success' => false,
@@ -57,7 +186,7 @@ class SSOService
             }
             
         } catch (Exception $e) {
-            logActivity('ZeeWay SSO Service Error: ' . $e->getMessage());
+            $this->logActivity('ZeeWay SSO Service Error: ' . $e->getMessage());
             
             return [
                 'success' => false,
@@ -73,7 +202,7 @@ class SSOService
         
         if ($result['success']) {
             $adminId = $_SESSION['adminid'] ?? 0;
-            logActivity('ZeeWay Admin SSO Token Generated', null, $adminId);
+            $this->logActivity('ZeeWay Admin SSO Token Generated', null, $adminId);
         }
         
         return $result;
@@ -101,7 +230,8 @@ class SSOService
     {
         try {
             // Get the appropriate account
-            $service = Capsule::table('tblhosting as h')
+            $db = $this->getDb();
+            $service = $db::table('tblhosting as h')
                              ->join('tblcustomfieldsvalues as cfv', 'h.id', '=', 'cfv.relid')
                              ->join('tblcustomfields as cf', 'cfv.fieldid', '=', 'cf.id')
                              ->where('cf.fieldname', 'LogicBoxes Order ID')
@@ -122,7 +252,7 @@ class SSOService
             $api = new LogicBoxes($account->getApiKey(), $account->reseller_id);
             
             // LogicBoxes may not have a direct revoke method, but we can log the action
-            logActivity('ZeeWay SSO Token Revoked for Order: ' . $orderID);
+            $this->logActivity('ZeeWay SSO Token Revoked for Order: ' . $orderID);
             
             return [
                 'success' => true,
@@ -166,7 +296,8 @@ class SSOService
         ];
         
         // Get statistics from activity log
-        $activities = Capsule::table('tblactivitylog')
+        $db = $this->getDb();
+        $activities = $db::table('tblactivitylog')
                             ->where('description', 'like', 'ZeeWay%SSO%')
                             ->where('date', '>=', $startDate)
                             ->get();
@@ -196,7 +327,8 @@ class SSOService
     
     public function getRecentSSOActivity($limit = 10)
     {
-        return Capsule::table('tblactivitylog')
+        $db = $this->getDb();
+        return $db::table('tblactivitylog')
                      ->where('description', 'like', 'ZeeWay%SSO%')
                      ->orderBy('date', 'desc')
                      ->limit($limit)

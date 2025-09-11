@@ -2,14 +2,13 @@
 
 namespace ZeeWay\Models;
 
-use WHMCS\Database\Capsule;
-use WHMCS\Security\Encryption;
-use WHMCS\Config\Setting;
 use Exception;
+use WHMCS\Database\Capsule;
+use ZeeWay\Compat\WhmcsHelper;
 
-class Secret extends \WHMCS\Model\AbstractModel
+class Secret extends AbstractModel
 {
-    protected $table = 'mod_zw_secrets';
+    protected static $table = 'mod_zw_secrets';
     
     protected $fillable = [
         'name',
@@ -26,44 +25,107 @@ class Secret extends \WHMCS\Model\AbstractModel
     
     public function accounts()
     {
-        return $this->hasMany('ZeeWay\Models\Account', 'api_key_secret_id');
+        // Return array of Account objects using Capsule
+        $rows = Capsule::table('mod_zw_lb_accounts')->where('api_key_secret_id', $this->id)->get();
+        return array_map(function($row) {
+            return new \ZeeWay\Models\Account((array)$row);
+        }, (array)$rows);
     }
     
     public function setValueAttribute($value)
     {
-        // Use WHMCS SafeStorage for secure encryption
-        $this->attributes['value_encrypted'] = encrypt($value);
+        $this->attributes['value_encrypted'] = WhmcsHelper::getInstance()->encrypt($value);
     }
     
     public function getDecryptedValue()
     {
         try {
-            // Use WHMCS SafeStorage for secure decryption
-            return decrypt($this->value_encrypted);
+            $decrypted = WhmcsHelper::getInstance()->decrypt($this->value_encrypted);
+            if ($decrypted === null || $decrypted === $this->value_encrypted) {
+                WhmcsHelper::getInstance()->logActivity('ZeeWay Secret Decryption Failed: Value may be corrupted', 0);
+                return null;
+            }
+            return $decrypted;
         } catch (Exception $e) {
-            logActivity('ZeeWay Secret Decryption Failed: ' . $e->getMessage());
+            WhmcsHelper::getInstance()->logActivity('ZeeWay Secret Decryption Failed: ' . $e->getMessage(), 0);
             return null;
         }
     }
     
     public static function createSecret($name, $value, $rotationDays = 90)
     {
-        return static::create([
+        // Check if a secret with this name already exists
+        try {
+            $existing = Capsule::table(static::$table)->where('name', $name)->first();
+        } catch (\Exception $e) {
+            WhmcsHelper::getInstance()->logActivity('ZeeWay Secret DB Error (lookup): ' . $e->getMessage(), 0);
+            throw $e;
+        }
+        if ($existing) {
+            try {
+                // Update existing secret with new value
+                $secret = new static((array)$existing);
+                $secret->updateValue($value);
+                $secret->rotation_days = $rotationDays;
+                $secret->save();
+                WhmcsHelper::getInstance()->logActivity('ZeeWay Secret Updated: ' . $secret->name, $_SESSION['adminid'] ?? 0);
+                return $secret;
+            } catch (\Exception $e) {
+                WhmcsHelper::getInstance()->logActivity('ZeeWay Secret Update Error: ' . $e->getMessage(), 0);
+                throw $e;
+            }
+        }
+        // Create new secret using WHMCS helper
+        try {
+            $encrypted = WhmcsHelper::getInstance()->encrypt($value);
+        } catch (\Exception $e) {
+            WhmcsHelper::getInstance()->logActivity('ZeeWay Secret Encryption Error: ' . $e->getMessage(), 0);
+            throw $e;
+        }
+        if ($encrypted === null || $encrypted === '') {
+            WhmcsHelper::getInstance()->logActivity('ZeeWay Secret Encryption Failed: Value is null/empty', 0);
+            throw new Exception('Secret encryption failed');
+        }
+        $now = date('Y-m-d H:i:s');
+        $data = [
             'name' => $name,
-            'value_encrypted' => encrypt($value), // WHMCS SafeStorage
-            'last_rotated_at' => now(),
-            'rotation_days' => $rotationDays
-        ]);
+            'value_encrypted' => $encrypted,
+            'last_rotated_at' => $now,
+            'rotation_days' => $rotationDays,
+            'created_at' => $now,
+            'updated_at' => $now
+        ];
+        $attempt = 0;
+        $baseName = $name;
+        while (true) {
+            try {
+                $id = Capsule::table(static::$table)->insertGetId($data);
+                $secret = new static((array)Capsule::table(static::$table)->find($id));
+                $secret->id = $id;
+                WhmcsHelper::getInstance()->logActivity('ZeeWay Secret Created: ' . $secret->name . ' (ID: ' . $id . ')', $_SESSION['adminid'] ?? 0);
+                return $secret;
+            } catch (\Exception $e) {
+                // Duplicate name error (unique constraint violation)
+                if (strpos($e->getMessage(), 'Duplicate entry') !== false || strpos($e->getMessage(), 'UNIQUE') !== false) {
+                    $attempt++;
+                    $name = $baseName . ' ' . $attempt;
+                    $data['name'] = $name;
+                    WhmcsHelper::getInstance()->logActivity('ZeeWay Secret Duplicate Name: ' . $name . ' (attempt ' . $attempt . ')', 0);
+                    continue;
+                }
+                WhmcsHelper::getInstance()->logActivity('ZeeWay Secret Insert Error: ' . $e->getMessage(), 0);
+                throw $e;
+            }
+        }
     }
     
     public function updateValue($newValue)
     {
-        // Use WHMCS SafeStorage for secure encryption
-        $this->value_encrypted = encrypt($newValue);
-        $this->last_rotated_at = now();
+        $this->setAttribute('value_encrypted', WhmcsHelper::getInstance()->encrypt($newValue));
+        $this->setAttribute('last_rotated_at', date('Y-m-d H:i:s'));
         $this->save();
         
-        logActivity('ZeeWay Secret Rotated: ' . $this->name, $_SESSION['adminid'] ?? 0);
+        WhmcsHelper::getInstance()->logActivity('ZeeWay Secret Rotated: ' . $this->name, $_SESSION['adminid'] ?? 0);
     }
     
     public function needsRotation()
@@ -80,16 +142,21 @@ class Secret extends \WHMCS\Model\AbstractModel
         if (!$this->last_rotated_at) {
             return 0;
         }
-        
-        $rotationDate = $this->last_rotated_at->addDays($this->rotation_days);
-        return floor((strtotime($rotationDate) - time()) / 86400);
+        // Convert last_rotated_at to timestamp and add rotation_days
+        $rotationDate = strtotime($this->last_rotated_at) + ($this->rotation_days * 86400);
+        return floor(($rotationDate - time()) / 86400);
     }
     
     public static function getSecretsNeedingRotation()
     {
-        return static::whereRaw('DATE_ADD(last_rotated_at, INTERVAL rotation_days DAY) <= NOW()')
-                    ->orWhereNull('last_rotated_at')
-                    ->get();
+        $now = date('Y-m-d H:i:s');
+        $rows = Capsule::table(static::$table)
+            ->whereRaw('DATE_ADD(last_rotated_at, INTERVAL rotation_days DAY) <= ?', [$now])
+            ->orWhereNull('last_rotated_at')
+            ->get();
+        return array_map(function($row) {
+            return new static((array)$row);
+        }, (array)$rows);
     }
     
     public function getMaskedValue($showLength = 4)
@@ -114,6 +181,6 @@ class Secret extends \WHMCS\Model\AbstractModel
     public function logAccess($adminId = null)
     {
         $adminId = $adminId ?: ($_SESSION['adminid'] ?? 0);
-        logActivity('ZeeWay Secret Accessed: ' . $this->name, $adminId);
+        WhmcsHelper::getInstance()->logActivity('ZeeWay Secret Accessed: ' . $this->name, $adminId);
     }
 }

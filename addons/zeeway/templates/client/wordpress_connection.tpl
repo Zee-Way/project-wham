@@ -8,13 +8,18 @@
                 <i class="fab fa-wordpress-simple text-primary"></i>
                 WordPress Connection
             </h5>
-            {if $wp_connection && $wp_connection->isConnected()}
-                <span class="badge badge-success">Connected</span>
-            {elseif $wp_connection && $wp_connection->needsAuth()}
-                <span class="badge badge-warning">Needs Authentication</span>
-            {else}
-                <span class="badge badge-secondary">Not Connected</span>
+            {assign var="connectionStatus" value="secondary"}
+            {assign var="statusText" value="Not Connected"}
+            {if $wp_connection}
+                {if $wp_connection->isConnected()}
+                    {assign var="connectionStatus" value="success"}
+                    {assign var="statusText" value="Connected"}
+                {elseif $wp_connection->needsAuth()}
+                    {assign var="connectionStatus" value="warning"}
+                    {assign var="statusText" value="Needs Authentication"}
+                {/if}
             {/if}
+            <span class="badge badge-{$connectionStatus}">{$statusText}</span>
         </div>
         
         <div class="card-body">
@@ -26,8 +31,11 @@
                             <h6><i class="fas fa-globe"></i> {$wp_connection->site_url}</h6>
                             <p class="text-muted mb-2">
                                 <small>
-                                    Connected via {if $wp_connection->auth_type == 'app_pass'}Application Password{else}Connector Plugin{/if}
-                                    • Last seen: {$wp_connection->getLastSeenAgo()}
+                                    {* Display connection type *}
+                                    {assign var="authType" value=$wp_connection->auth_type|default:'plugin'}
+                                    {assign var="authTypeText" value=$authType == 'app_pass' ? 'Application Password' : 'Connector Plugin'}
+                                    Connected via {$authTypeText|escape}
+                                    • Last seen: {$wp_connection->getLastSeenAgo()|escape}
                                 </small>
                             </p>
                             
@@ -36,7 +44,13 @@
                                     <div class="row">
                                         <div class="col-md-4">
                                             <div class="health-metric">
-                                                <div class="metric-value {if $wp_health.status == 'healthy'}text-success{elseif $wp_health.status == 'warning'}text-warning{else}text-danger{/if}">
+                                                {assign var="healthClass" value="text-danger"}
+                                                {if $wp_health.status == 'healthy'}
+                                                    {assign var="healthClass" value="text-success"}
+                                                {elseif $wp_health.status == 'warning'}
+                                                    {assign var="healthClass" value="text-warning"}
+                                                {/if}
+                                                <div class="metric-value {$healthClass}">
                                                     {$wp_health.security_score}/100
                                                 </div>
                                                 <div class="metric-label">Security Score</div>
@@ -44,10 +58,12 @@
                                         </div>
                                         <div class="col-md-4">
                                             <div class="health-metric">
-                                                <div class="metric-value {if $wp_health.total_updates == 0}text-success{else}text-warning{/if}">
-                                                    {$wp_health.total_updates}
-                                                </div>
-                                                <div class="metric-label">Updates Pending</div>
+                                                {* Display update status with color coding *}
+                                {assign var="updateClass" value=$wp_health.total_updates == 0 ? 'text-success' : 'text-warning'}
+                                <div class="metric-value {$updateClass}">
+                                    {$wp_health.total_updates|intval}
+                                </div>
+                                <div class="metric-label">Updates Pending</div>
                                             </div>
                                         </div>
                                         <div class="col-md-4">
@@ -82,8 +98,14 @@
                 {if $wp_health && $wp_health.recommendations}
                     <div class="recommendations mt-4">
                         <h6><i class="fas fa-lightbulb"></i> Recommendations</h6>
-                        {foreach from=$wp_health.recommendations item=rec}
-                            <div class="alert alert-{if $rec.priority == 'critical'}danger{elseif $rec.priority == 'high'}warning{else}info{/if} alert-sm">
+                        {foreach $wp_health.recommendations as $rec}
+                            {assign var="alertType" value="info"}
+                            {if $rec.priority == 'critical'}
+                                {assign var="alertType" value="danger"}
+                            {elseif $rec.priority == 'high'}
+                                {assign var="alertType" value="warning"}
+                            {/if}
+                            <div class="alert alert-{$alertType} alert-sm">
                                 <strong>{$rec.title}</strong><br>
                                 <small>{$rec.message}</small><br>
                                 <em>{$rec.action}</em>

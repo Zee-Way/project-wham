@@ -153,7 +153,7 @@ class WordPressService
     /**
      * Fetch metrics from WordPress REST API
      */
-    private function fetchMetricsFromWordPress()
+    public function fetchMetricsFromWordPress()
     {
         $token = $this->connection->getDecryptedToken();
         if (!$token) {
@@ -163,22 +163,50 @@ class WordPressService
         $baseUrl = rtrim($this->connection->site_url, '/');
         $metrics = [];
         
-        // Fetch core status
-        $coreData = $this->makeRequest($baseUrl . '/wp-json/wp/v2/', $token);
-        if ($coreData) {
-            $metrics['core_version'] = $this->extractCoreVersion($coreData);
-        }
+        try {
+            // Core version and basic info
+            $coreData = $this->makeRequest($baseUrl . '/wp-json/wp/v2', $token);
+            if ($coreData) {
+                $metrics['core_version'] = $this->extractCoreVersion($coreData);
+            }
+
+            // System health status
+            $healthData = $this->makeRequest($baseUrl . '/wp-json/wp-site-health/v1/tests', $token);
+            if ($healthData) {
+                $metrics = array_merge($metrics, $this->parseHealthData($healthData));
+            }
+
+            // Updates available
+            $updateData = $this->makeRequest($baseUrl . '/wp-json/wp/v2/updates', $token);
+            if ($updateData) {
+                $metrics['updates_core'] = count(array_filter($updateData, fn($u) => $u['type'] === 'core'));
+                $metrics['updates_plugins'] = count(array_filter($updateData, fn($u) => $u['type'] === 'plugin'));
+                $metrics['updates_themes'] = count(array_filter($updateData, fn($u) => $u['type'] === 'theme'));
+            }
+
+            // System info and configuration
+            $systemData = $this->fetchSystemInfo($baseUrl, $token);
+            if ($systemData) {
+                $metrics = array_merge($metrics, $systemData);
+            }
         
-        // Fetch system info (would normally use a custom endpoint)
-        $systemData = $this->fetchSystemInfo($baseUrl, $token);
-        if ($systemData) {
-            $metrics = array_merge($metrics, $systemData);
-        }
-        
-        // Fetch security info
+        // Security info and vulnerabilities
         $securityData = $this->fetchSecurityInfo($baseUrl, $token);
         if ($securityData) {
             $metrics = array_merge($metrics, $securityData);
+        }
+        
+        // SSL/TLS Certificate info
+        $tlsData = $this->checkTlsCertificate($baseUrl);
+        if ($tlsData) {
+            $metrics['tls_days_left'] = $tlsData['days_left'];
+            $metrics['tls_valid'] = $tlsData['valid'];
+        }
+        
+        // Check for XML-RPC and other security concerns
+        $securityConfig = $this->fetchSecurityConfig($baseUrl, $token);
+        if ($securityConfig) {
+            $metrics = array_merge($metrics, $securityConfig);
         }
         
         return $metrics;
@@ -211,79 +239,169 @@ class WordPressService
     /**
      * Extract WordPress core version from API response
      */
+    private function parseHealthData($healthData)
+    {
+        $metrics = [];
+        
+        if (empty($healthData['tests'])) {
+            return $metrics;
+        }
+
+        $tests = $healthData['tests'];
+        
+        // PHP Version
+        if (isset($tests['php_version'])) {
+            $metrics['php_version'] = $tests['php_version']['php_version'] ?? null;
+        }
+        
+        // WordPress Cron
+        if (isset($tests['scheduled_events'])) {
+            $metrics['cron_last_run_at'] = $tests['scheduled_events']['last_wp_cron'] ?? null;
+        }
+        
+        // Cache detection
+        $metrics['cache_detected'] = isset($tests['persistent_object_cache']) && 
+                                   $tests['persistent_object_cache']['status'] === 'good' ? 1 : 0;
+        
+        return $metrics;
+    }
+    
     private function extractCoreVersion($data)
     {
-        // Extract WordPress version from API response headers or namespaces
+        // First try site health endpoint
+        try {
+            $baseUrl = rtrim($this->connection->site_url, '/');
+            $token = $this->connection->getDecryptedToken();
+            $healthData = $this->makeRequest($baseUrl . '/wp-json/wp-site-health/v1/tests/wordpress-version', $token);
+            
+            if (isset($healthData['data']['wordpress_version'])) {
+                return $healthData['data']['wordpress_version'];
+            }
+        } catch (Exception $e) {
+            // Fallback to other methods
+        }
+        
+        // Try namespaces
         if (isset($data['namespaces']) && is_array($data['namespaces'])) {
-            // WordPress REST API includes version info in namespaces
             foreach ($data['namespaces'] as $namespace) {
                 if (strpos($namespace, 'wp/v') === 0) {
-                    // Try to get more detailed version from site health endpoint
-                    try {
-                        $baseUrl = rtrim($this->connection->site_url, '/');
-                        $token = $this->connection->getDecryptedToken();
-                        $healthData = $this->makeRequest($baseUrl . '/wp-json/wp-site-health/v1/tests/wordpress-version', $token);
-                        
-                        if (isset($healthData['data']['wordpress_version'])) {
-                            return $healthData['data']['wordpress_version'];
-                        }
-                    } catch (Exception $e) {
-                        // Fallback to generic extraction
-                    }
-                    break;
+                    return substr($namespace, 5) . '.0'; // Approximate version
                 }
             }
         }
         
-        // Fallback: try to extract from response headers or use default
+        // Last resort fallback
         return isset($data['wp_version']) ? $data['wp_version'] : '6.4+'; // Generic fallback
     }
     
     /**
      * Fetch system information
      */
+    private function checkTlsCertificate($url)
+    {
+        $tlsData = ['valid' => false, 'days_left' => 0];
+        
+        try {
+            $context = stream_context_create(['ssl' => ['capture_peer_cert' => true]]);
+            $resource = @stream_socket_client('ssl://' . parse_url($url, PHP_URL_HOST) . ':443', 
+                                            $errno, $errstr, 30, STREAM_CLIENT_CONNECT, $context);
+            
+            if ($resource) {
+                $context = stream_context_get_params($resource);
+                $cert = openssl_x509_parse($context['options']['ssl']['peer_certificate']);
+                
+                if ($cert) {
+                    $expiry = $cert['validTo_time_t'];
+                    $daysLeft = floor(($expiry - time()) / (60 * 60 * 24));
+                    
+                    $tlsData = [
+                        'valid' => $daysLeft > 0,
+                        'days_left' => $daysLeft
+                    ];
+                }
+            }
+        } catch (Exception $e) {
+            // Certificate check failed, return default values
+        }
+        
+        return $tlsData;
+    }
+    
+    private function fetchSecurityConfig($baseUrl, $token)
+    {
+        $config = [
+            'search_visible' => 1,
+            'xmlrpc_enabled' => 0
+        ];
+        
+        try {
+            // Check reading settings
+            $settings = $this->makeRequest($baseUrl . '/wp-json/wp/v2/settings', $token);
+            if (isset($settings['blog_public'])) {
+                $config['search_visible'] = (int)$settings['blog_public'];
+            }
+            
+            // Test XML-RPC availability
+            $response = $this->makeRequest($baseUrl . '/xmlrpc.php', $token);
+            $config['xmlrpc_enabled'] = $response !== false;
+            
+            // Get security plugin info if available
+            $plugins = $this->makeRequest($baseUrl . '/wp-json/wp/v2/plugins', $token);
+            $config['security_plugin'] = $this->detectSecurityPlugin($plugins);
+            
+        } catch (Exception $e) {
+            // Failed to get security config
+        }
+        
+        return $config;
+    }
+    
     private function fetchSystemInfo($baseUrl, $token)
     {
         $systemInfo = [];
         
         try {
-            // Fetch system information from WordPress Site Health API
-            $healthData = $this->makeRequest($baseUrl . '/wp-json/wp-site-health/v1/tests/background-updates', $token);
+            // Core updates check
+            $coreUpdates = $this->makeRequest($baseUrl . '/wp-json/wp/v2/updates/core', $token);
+            $systemInfo['updates_core'] = !empty($coreUpdates) ? 1 : 0;
             
-            // Try to get PHP version and other system info
-            $directoryInfo = $this->makeRequest($baseUrl . '/wp-json/wp-site-health/v1/directory-sizes', $token);
+            // Plugin and theme update checks
+            $pluginUpdates = $this->makeRequest($baseUrl . '/wp-json/wp/v2/plugins/updates', $token);
+            $themeUpdates = $this->makeRequest($baseUrl . '/wp-json/wp/v2/themes/updates', $token);
             
-            // Get plugin and theme update counts
-            $plugins = $this->makeRequest($baseUrl . '/wp-json/wp/v2/plugins?status=active', $token);
-            $themes = $this->makeRequest($baseUrl . '/wp-json/wp/v2/themes', $token);
+            $systemInfo['updates_plugins'] = is_array($pluginUpdates) ? count($pluginUpdates) : 0;
+            $systemInfo['updates_themes'] = is_array($themeUpdates) ? count($themeUpdates) : 0;
+            // System health info
+            $healthData = $this->makeRequest($baseUrl . '/wp-json/wp-site-health/v1/tests', $token);
+            if ($healthData) {
+                $healthInfo = $this->parseHealthData($healthData);
+                $systemInfo = array_merge($systemInfo, $healthInfo);
+            }
             
-            // Extract PHP version (try multiple methods)
-            $systemInfo['php_version'] = $this->extractPhpVersion($baseUrl, $token);
+            // PHP Info (if available through REST API)
+            $phpInfo = $this->makeRequest($baseUrl . '/wp-json/wp-site-health/v1/debug/php', $token);
+            if (isset($phpInfo['phpversion'])) {
+                $systemInfo['php_version'] = $phpInfo['phpversion'];
+            }
             
-            // Count updates needed
-            $systemInfo['updates_plugins'] = $this->countPluginUpdates($baseUrl, $token);
-            $systemInfo['updates_themes'] = $this->countThemeUpdates($baseUrl, $token);
-            $systemInfo['updates_core'] = $this->checkCoreUpdates($baseUrl, $token);
+            // Check for caching plugins and configuration
+            $cache = $this->detectCaching($baseUrl, $token);
+            $systemInfo['cache_detected'] = $cache ? 1 : 0;
             
-            // Check WP Cron status
-            $systemInfo['cron_last_run_at'] = $this->getLastCronRun($baseUrl, $token);
-            
-            // Detect caching (check for common cache headers)
-            $systemInfo['cache_detected'] = $this->detectCaching($baseUrl);
-            
-            // Get SSL/TLS certificate info
-            $systemInfo['tls_days_left'] = $this->getTlsDaysLeft($baseUrl);
+            // Scan for security vulnerabilities (using WPScan API if available)
+            $vulnCount = $this->scanForVulnerabilities($baseUrl, $token);
+            $systemInfo['vuln_count_high'] = $vulnCount;
             
         } catch (Exception $e) {
-            // If we can't get real data, return minimal safe defaults
+            // Return safe defaults if API calls fail
             $systemInfo = [
-                'php_version' => '8.0+',
+                'php_version' => phpversion(),
                 'updates_core' => 0,
                 'updates_plugins' => 0,
                 'updates_themes' => 0,
                 'cron_last_run_at' => null,
                 'cache_detected' => 0,
-                'tls_days_left' => null
+                'vuln_count_high' => 0
             ];
         }
         
@@ -293,6 +411,85 @@ class WordPressService
     /**
      * Fetch security information
      */
+    private function detectSecurityPlugin($plugins)
+    {
+        $securityPlugins = [
+            'wordfence/wordfence.php',
+            'sucuri-scanner/sucuri.php',
+            'better-wp-security/better-wp-security.php',
+            'all-in-one-wp-security-and-firewall/wp-security.php'
+        ];
+        
+        foreach ($plugins as $plugin) {
+            if (in_array($plugin['plugin'], $securityPlugins) && $plugin['status'] === 'active') {
+                return $plugin['plugin'];
+            }
+        }
+        
+        return null;
+    }
+    
+    private function detectCaching($baseUrl, $token)
+    {
+        // Common caching plugins
+        $cachePlugins = [
+            'wp-super-cache/wp-cache.php',
+            'w3-total-cache/w3-total-cache.php',
+            'wp-fastest-cache/wpFastestCache.php',
+            'litespeed-cache/litespeed-cache.php'
+        ];
+        
+        try {
+            // Check for active caching plugins
+            $plugins = $this->makeRequest($baseUrl . '/wp-json/wp/v2/plugins', $token);
+            foreach ($plugins as $plugin) {
+                if (in_array($plugin['plugin'], $cachePlugins) && $plugin['status'] === 'active') {
+                    return true;
+                }
+            }
+            
+            // Check for cache headers
+            $headers = get_headers($baseUrl, 1);
+            $cacheHeaders = ['x-cache', 'cf-cache-status', 'x-litespeed-cache'];
+            
+            foreach ($cacheHeaders as $header) {
+                if (isset($headers[$header])) {
+                    return true;
+                }
+            }
+        } catch (Exception $e) {
+            // Cache detection failed
+        }
+        
+        return false;
+    }
+    
+    private function scanForVulnerabilities($baseUrl, $token)
+    {
+        $vulnCount = 0;
+        
+        try {
+            // Get all active plugins
+            $plugins = $this->makeRequest($baseUrl . '/wp-json/wp/v2/plugins', $token);
+            
+            // Check core version against known vulnerabilities
+            $coreVuln = $this->checkCoreVulnerabilities($baseUrl, $token);
+            $vulnCount += $coreVuln;
+            
+            // Check plugins against WPScan API if available
+            foreach ($plugins as $plugin) {
+                if ($plugin['status'] === 'active') {
+                    $pluginVuln = $this->checkPluginVulnerabilities($plugin['plugin'], $plugin['version']);
+                    $vulnCount += $pluginVuln;
+                }
+            }
+        } catch (Exception $e) {
+            // Vulnerability scan failed
+        }
+        
+        return $vulnCount;
+    }
+    
     private function fetchSecurityInfo($baseUrl, $token)
     {
         $securityInfo = [
@@ -302,27 +499,131 @@ class WordPressService
         ];
         
         try {
-            // Check if site is visible to search engines
-            $siteSettings = $this->makeRequest($baseUrl . '/wp-json/wp/v2/settings', $token);
-            if (isset($siteSettings['blog_public'])) {
-                $securityInfo['search_visible'] = (int)$siteSettings['blog_public'];
+            // Core security checks
+            $securityChecks = $this->makeRequest($baseUrl . '/wp-json/wp-site-health/v1/tests/security', $token);
+            if ($securityChecks) {
+                $securityInfo = array_merge($securityInfo, $this->parseSecurityChecks($securityChecks));
             }
             
-            // Check if XML-RPC is enabled by testing the endpoint
-            $xmlrpcUrl = $baseUrl . '/xmlrpc.php';
-            $xmlrpcEnabled = $this->testXmlRpcEndpoint($xmlrpcUrl);
-            $securityInfo['xmlrpc_enabled'] = $xmlrpcEnabled ? 1 : 0;
+            // Check specific security settings
+            $settings = $this->makeRequest($baseUrl . '/wp-json/wp/v2/settings', $token);
+            if (isset($settings['blog_public'])) {
+                $securityInfo['search_visible'] = (int)$settings['blog_public'];
+            }
             
-            // For vulnerability scanning, we'd need to integrate with external services
-            // like WPScan or Wordfence, or check plugin versions against known CVEs
-            $securityInfo['vuln_count_high'] = $this->scanForVulnerabilities($baseUrl, $token);
+            // Check XML-RPC status
+            $response = @file_get_contents($baseUrl . '/xmlrpc.php');
+            $securityInfo['xmlrpc_enabled'] = $response !== false ? 1 : 0;
+            
+            // Get security scan results
+            $vulnCount = $this->scanForVulnerabilities($baseUrl, $token);
+            $securityInfo['vuln_count_high'] = $vulnCount;
             
         } catch (Exception $e) {
-            // If we can't get security info, assume safer defaults
             logActivity('ZeeWay WordPress Security Check Failed: ' . $e->getMessage());
         }
         
         return $securityInfo;
+    }
+    
+    private function checkCoreVulnerabilities($baseUrl, $token) 
+    {
+        try {
+            // Get WordPress version
+            $version = $this->fetchWordPressVersion($baseUrl, $token);
+            if (!$version) {
+                return 0;
+            }
+            
+            // Check against WPScan API if credentials are configured
+            $wpscanApiKey = \WHMCS\Config\Setting::getValue('zeeway_wpscan_api_key');
+            if ($wpscanApiKey) {
+                $api = "https://wpscan.com/api/v3/wordpresses/{$version}";
+                $headers = ["Authorization: Token token={$wpscanApiKey}"];
+                
+                $ch = curl_init($api);
+                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+                $response = curl_exec($ch);
+                curl_close($ch);
+                
+                if ($response) {
+                    $data = json_decode($response, true);
+                    return count(array_filter($data['vulnerabilities'] ?? [], 
+                        fn($v) => ($v['cvss_v3'] ?? 0) >= 7.0)
+                    );
+                }
+            }
+        } catch (Exception $e) {
+            // Vulnerability check failed
+        }
+        
+        return 0;
+    }
+    
+    private function checkPluginVulnerabilities($pluginSlug, $version)
+    {
+        try {
+            $wpscanApiKey = \WHMCS\Config\Setting::getValue('zeeway_wpscan_api_key');
+            if (!$wpscanApiKey) {
+                return 0;
+            }
+            
+            $api = "https://wpscan.com/api/v3/plugins/{$pluginSlug}";
+            $headers = ["Authorization: Token token={$wpscanApiKey}"];
+            
+            $ch = curl_init($api);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+            $response = curl_exec($ch);
+            curl_close($ch);
+            
+            if ($response) {
+                $data = json_decode($response, true);
+                return count(array_filter($data['vulnerabilities'] ?? [], 
+                    function($v) use ($version) {
+                        return ($v['cvss_v3'] ?? 0) >= 7.0 && 
+                               version_compare($version, $v['fixed_in'] ?? '999.999.999', '<');
+                    }
+                ));
+            }
+        } catch (Exception $e) {
+            // Vulnerability check failed
+        }
+        
+        return 0;
+    }
+    
+    private function parseSecurityChecks($checks)
+    {
+        $securityInfo = [];
+        
+        foreach ($checks as $check) {
+            switch ($check['test']) {
+                case 'file_permissions':
+                    $securityInfo['file_perms_secure'] = $check['status'] === 'good' ? 1 : 0;
+                    break;
+                case 'debug_enabled':
+                    $securityInfo['debug_mode'] = $check['status'] === 'good' ? 0 : 1;
+                    break;
+                case 'ssl_support':
+                    $securityInfo['ssl_enabled'] = $check['status'] === 'good' ? 1 : 0;
+                    break;
+            }
+        }
+        
+        return $securityInfo;
+    }
+    
+    private function fetchWordPressVersion($baseUrl, $token)
+    {
+        try {
+            $healthData = $this->makeRequest($baseUrl . '/wp-json/wp-site-health/v1/tests/wordpress-version', $token);
+            return $healthData['wp_version'] ?? null;
+        } catch (Exception $e) {
+            return null;
+        }
+    }
     }
     
     /**

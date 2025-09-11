@@ -250,10 +250,10 @@ class HealthMonitor
     
     private function sendWebhookAlert($checkType, $account, $latency, $message, $consecutiveFailures)
     {
-        $webhookUrl = get_query_val('tbladdonmodules', 'value', [
-            'module' => 'zeeway',
-            'setting' => 'webhook_url'
-        ]);
+        $webhookUrl = \WHMCS\Database\Capsule::table('tbladdonmodules')
+            ->where('module', 'zeeway')
+            ->where('setting', 'webhook_url')
+            ->value('value');
         
         if (!$webhookUrl) {
             return;

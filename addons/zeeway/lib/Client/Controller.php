@@ -7,7 +7,7 @@ use ZeeWay\Models\DiagnoseRun;
 use ZeeWay\Models\WpConnection;
 use ZeeWay\Models\WpMetrics;
 use ZeeWay\Models\WpEvents;
-use ZeeWay\Services\DiagnosticsService;
+use ZeeWay\Services\ClientDiagnosticsService;
 use ZeeWay\Services\BackupService;
 use ZeeWay\Services\WordPressService;
 use WHMCS\Database\Capsule;
@@ -174,7 +174,7 @@ class Controller
         }
         
         try {
-            $diagnosticsService = new DiagnosticsService();
+            $diagnosticsService = new ClientDiagnosticsService();
             $result = $diagnosticsService->runDiagnostics($serviceId, $clientId, 'client');
             
             // Return JSON response for AJAX
@@ -295,7 +295,7 @@ class Controller
         }
         
         try {
-            $diagnosticsService = new DiagnosticsService();
+            $diagnosticsService = new ClientDiagnosticsService();
             $content = $diagnosticsService->generateSupportTicketContent($runId);
             
             // Create ticket using WHMCS API

@@ -6,7 +6,7 @@ use WHMCS\Database\Capsule;
 
 class Snippet extends \WHMCS\Model\AbstractModel
 {
-    protected $table = 'mod_zw_snippets';
+    protected static $table = 'mod_zw_snippets';
     
     protected $fillable = [
         'slug',

@@ -43,6 +43,9 @@
                         <button type="button" class="btn btn-primary btn-sm" onclick="runHealthChecks()">
                             <i class="fa fa-refresh"></i> Run All Checks
                         </button>
+                        <a href="addonmodules.php?module=zeeway&action=sla-thresholds" class="btn btn-info btn-sm">
+                            <i class="fa fa-cogs"></i> SLA Thresholds
+                        </a>
                     </div>
                     <div class="clearfix"></div>
                 </div>

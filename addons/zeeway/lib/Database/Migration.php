@@ -17,7 +17,11 @@ class Migration
         $this->createDiagnoseRunsTable();
         $this->createSnippetsTable();
         $this->createAclRolesTable();
+        $this->createAclPermissionsTable();
         $this->createSecretsTable();
+        $this->createSsoTokensTable();
+        $this->createCronJobsTable();
+        $this->createCronLogsTable();
         $this->createWpConnectionsTable();
         $this->createWpMetricsTable();
         $this->createWpEventsTable();
@@ -29,6 +33,9 @@ class Migration
             'mod_zw_wp_events',
             'mod_zw_wp_metrics',
             'mod_zw_wp_connections',
+            'mod_zw_cron_logs',
+            'mod_zw_cron_jobs',
+            'mod_zw_sso_tokens',
             'mod_zw_secrets',
             'mod_zw_acl_roles',
             'mod_zw_snippets',
@@ -57,6 +64,7 @@ class Migration
                 $table->string('egress_ip')->nullable();
                 $table->timestamp('last_ip_check_at')->nullable();
                 $table->tinyInteger('is_default')->default(0);
+                $table->enum('status', ['active', 'inactive', 'deleted'])->default('active');
                 $table->timestamps();
                 
                 $table->foreign('api_key_secret_id', 'zw_accounts_secret_fk')->references('id')->on('mod_zw_secrets');
@@ -176,6 +184,7 @@ class Migration
         if (!Capsule::schema()->hasTable('mod_zw_snippets')) {
             Capsule::schema()->create('mod_zw_snippets', function ($table) {
                 $table->increments('id');
+                $table->string('name')->unique();
                 $table->string('slug')->unique();
                 $table->string('label');
                 $table->text('template_markdown');
@@ -185,15 +194,50 @@ class Migration
         }
     }
     
-    private function createAclRolesTable()
+    public function createAclRolesTable()
     {
         if (!Capsule::schema()->hasTable('mod_zw_acl_roles')) {
             Capsule::schema()->create('mod_zw_acl_roles', function ($table) {
                 $table->increments('id');
                 $table->string('perm_key')->unique();
                 $table->string('label');
+                $table->string('category', 50)->default('general');
+                $table->text('description')->nullable();
                 $table->tinyInteger('default_enabled')->default(0);
+                $table->tinyInteger('requires_super_admin')->default(0);
                 $table->timestamps();
+                
+                // Add index for faster lookups
+                $table->index(['perm_key']);
+                $table->index(['category']);
+            });
+        }
+    }
+    
+    public function createAclPermissionsTable()
+    {
+        if (!Capsule::schema()->hasTable('mod_zw_acl_permissions')) {
+            Capsule::schema()->create('mod_zw_acl_permissions', function ($table) {
+                $table->increments('id');
+                $table->integer('admin_id')->unsigned();
+                $table->integer('role_id')->unsigned()->nullable();
+                $table->string('perm_key');
+                $table->tinyInteger('granted')->default(1);
+                $table->integer('granted_by')->unsigned()->nullable();
+                $table->timestamp('granted_at')->useCurrent();
+                $table->timestamps();
+                
+                // Foreign key relationships
+                $table->foreign('admin_id')->references('id')->on('tbladmins')->onDelete('cascade');
+                $table->foreign('granted_by')->references('id')->on('tbladmins')->onDelete('set null');
+                
+                // Unique constraint to prevent duplicate permissions
+                $table->unique(['admin_id', 'perm_key']);
+                
+                // Indexes for performance
+                $table->index(['admin_id']);
+                $table->index(['perm_key']);
+                $table->index(['role_id']);
             });
         }
     }
@@ -203,11 +247,14 @@ class Migration
         if (!Capsule::schema()->hasTable('mod_zw_secrets')) {
             Capsule::schema()->create('mod_zw_secrets', function ($table) {
                 $table->increments('id');
-                $table->string('name');
+                $table->string('name', 191);  // Limit length for utf8mb4_unicode_ci
                 $table->text('value_encrypted');
                 $table->timestamp('last_rotated_at')->nullable();
                 $table->integer('rotation_days')->default(90);
                 $table->timestamps();
+                
+                // Add unique index
+                $table->unique('name', 'mod_zw_secrets_name_unique');
             });
         }
     }
@@ -272,6 +319,68 @@ class Migration
                 $table->foreign('connection_id', 'zw_wp_events_conn_fk')->references('id')->on('mod_zw_wp_connections')->onDelete('cascade');
                 $table->index(['connection_id', 'created_at'], 'zw_wp_events_conn_created_idx');
                 $table->index(['event_type', 'severity'], 'zw_wp_events_type_sev_idx');
+            });
+        }
+    }
+
+    public function createSsoTokensTable()
+    {
+        if (!Capsule::schema()->hasTable('mod_zw_sso_tokens')) {
+            Capsule::schema()->create('mod_zw_sso_tokens', function ($table) {
+                $table->increments('id');
+                $table->integer('service_id')->unsigned();
+                $table->string('order_id');
+                $table->string('token_hash');
+                $table->enum('generated_by', ['client', 'admin']);
+                $table->integer('admin_id')->nullable();
+                $table->integer('client_id')->unsigned();
+                $table->timestamp('expires_at');
+                $table->timestamp('used_at')->nullable();
+                $table->timestamp('revoked_at')->nullable();
+                $table->timestamps();
+                
+                $table->index(['service_id', 'expires_at'], 'zw_sso_service_expires_idx');
+                $table->index(['token_hash'], 'zw_sso_token_hash_idx');
+                $table->index(['generated_by', 'admin_id'], 'zw_sso_generated_admin_idx');
+            });
+        }
+    }
+
+    public function createCronJobsTable()
+    {
+        if (!Capsule::schema()->hasTable('mod_zw_cron_jobs')) {
+            Capsule::schema()->create('mod_zw_cron_jobs', function ($table) {
+                $table->increments('id');
+                $table->string('job_name');
+                $table->timestamp('last_run_at')->nullable();
+                $table->timestamp('next_run_at')->nullable();
+                $table->enum('status', ['running', 'completed', 'failed']);
+                $table->integer('run_duration_ms')->nullable();
+                $table->text('error_message')->nullable();
+                $table->timestamps();
+                
+                $table->unique('job_name', 'zw_cron_jobs_name_unique');
+                $table->index(['status', 'next_run_at'], 'zw_cron_jobs_status_next_idx');
+            });
+        }
+    }
+
+    public function createCronLogsTable()
+    {
+        if (!Capsule::schema()->hasTable('mod_zw_cron_logs')) {
+            Capsule::schema()->create('mod_zw_cron_logs', function ($table) {
+                $table->increments('id');
+                $table->string('job_name');
+                $table->timestamp('started_at');
+                $table->timestamp('completed_at')->nullable();
+                $table->enum('status', ['success', 'error', 'timeout']);
+                $table->integer('records_processed')->default(0);
+                $table->json('error_details')->nullable();
+                $table->json('performance_metrics')->nullable();
+                $table->timestamps();
+                
+                $table->index(['job_name', 'started_at'], 'zw_cron_logs_job_started_idx');
+                $table->index(['status', 'started_at'], 'zw_cron_logs_status_started_idx');
             });
         }
     }

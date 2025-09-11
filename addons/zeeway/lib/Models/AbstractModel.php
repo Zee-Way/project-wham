@@ -2,283 +2,326 @@
 
 namespace ZeeWay\Models;
 
+if (!defined('WHMCS')) {
+    if (file_exists(dirname(dirname(dirname(dirname(dirname(__DIR__))))) . '/init.php')) {
+        require_once dirname(dirname(dirname(dirname(dirname(__DIR__))))) . '/init.php';
+    } else {
+        die('This file cannot be accessed directly');
+    }
+}
+
+use Exception;
 use WHMCS\Database\Capsule;
+
+if (!defined("WHMCS")) {
+    die('This file cannot be accessed directly');
+}
 
 /**
  * Base model class for ZeeWay models
- * Provides basic ORM functionality for WHMCS integration
+ * Using WHMCS\Database\Capsule for database operations
+ * Provides Eloquent-style functionality
  */
 abstract class AbstractModel
 {
     protected static $table;
-    protected static $primaryKey = 'id';
+    protected $timestamps = true;
     protected $attributes = [];
-    protected $original = [];
-    protected $exists = false;
-    
-    public function __construct($attributes = [])
+    protected $fillable = [];
+    protected $guarded = ['id'];
+    protected $with = [];  // Eager loading relationships
+    protected static $eagerLoads = []; // Current eager loads
+
+    public function __construct(array $attributes = [])
     {
+        if (empty(static::$table) && empty($this->table)) {
+            // Auto-generate table name from class name
+            $class = basename(str_replace('\\', '/', static::class));
+            $this->table = 'mod_zw_' . strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $class));
+        } else if (!empty(static::$table)) {
+            $this->table = static::$table;
+        }
+        
         $this->fill($attributes);
     }
-    
-    public function fill($attributes)
+
+    protected static function getTable()
     {
-        foreach ($attributes as $key => $value) {
-            $this->setAttribute($key, $value);
-        }
-        return $this;
+        return (new static)->table;
     }
-    
-    public function setAttribute($key, $value)
+
+    protected static function getCapsule()
     {
-        $this->attributes[$key] = $value;
-        return $this;
+        return \WHMCS\Database\Capsule::getInstance();
     }
-    
-    public function getAttribute($key)
+
+    public static function query()
     {
-        return $this->attributes[$key] ?? null;
+        return static::getCapsule()->table(static::getTable());
     }
-    
-    public function __get($key)
-    {
-        return $this->getAttribute($key);
-    }
-    
-    public function __set($key, $value)
-    {
-        $this->setAttribute($key, $value);
-    }
-    
+
     public static function all()
     {
-        $results = Capsule::table(static::$table)->get();
-        return $results->map(function($item) {
-            return new static((array)$item);
-        });
-    }
-    
-    public static function find($id)
-    {
-        $result = Capsule::table(static::$table)
-            ->where(static::$primaryKey, $id)
-            ->first();
-            
-        return $result ? new static((array)$result) : null;
-    }
-    
-    public static function findOrFail($id)
-    {
-        $result = static::find($id);
-        if (!$result) {
-            throw new \Exception("Model not found with ID: {$id}");
+        try {
+            $results = static::query()->get();
+            return array_map(function($row) {
+                return new static((array)$row);
+            }, (array)$results);
+        } catch (Exception $e) {
+            error_log('Failed to fetch all models: ' . $e->getMessage());
+            return [];
         }
-        return $result;
     }
-    
+
     public static function where($column, $operator = null, $value = null)
     {
-        if (func_num_args() === 2) {
+        if ($value === null) {
             $value = $operator;
             $operator = '=';
         }
-        
-        $query = Capsule::table(static::$table)->where($column, $operator, $value);
-        return new \ZeeWay\Models\QueryBuilder($query, static::class);
+        return static::query()->where($column, $operator, $value);
     }
-    
-    public static function create($attributes)
+
+    public static function count($where = null)
+    {
+        try {
+            $query = static::query();
+            if ($where) {
+                $query->whereRaw($where);
+            }
+            return (int)$query->count();
+        } catch (Exception $e) {
+            error_log('Failed to count models: ' . $e->getMessage());
+            return 0;
+        }
+    }
+
+    public static function create(array $attributes)
     {
         $instance = new static($attributes);
         $instance->save();
         return $instance;
     }
-    
-    public static function updateOrCreate($attributes, $values = [])
+
+    public static function find($id)
     {
-        $instance = static::where($attributes)->first();
-        
-        if ($instance) {
-            $instance->fill($values);
-            $instance->save();
-        } else {
-            $instance = static::create(array_merge($attributes, $values));
+        try {
+            $result = static::query()->where('id', $id)->first();
+            return $result ? new static((array)$result) : null;
+        } catch (Exception $e) {
+            error_log('Failed to find model: ' . $e->getMessage());
+            return null;
         }
-        
+    }
+
+    public static function findOrFail($id)
+    {
+        $instance = static::find($id);
+        if (!$instance) {
+            throw new Exception("Model not found");
+        }
         return $instance;
     }
-    
+
+    public function getAttribute($key)
+    {
+        return $this->attributes[$key] ?? null;
+    }
+
+    public function setAttribute($key, $value)
+    {
+        $this->attributes[$key] = $value;
+        return $this;
+    }
+
+    public function __get($key)
+    {
+        return $this->getAttribute($key);
+    }
+
+    public function __set($key, $value)
+    {
+        return $this->setAttribute($key, $value);
+    }
+
+    public function fill(array $attributes)
+    {
+        foreach ($attributes as $key => $value) {
+            if (empty($this->fillable) || in_array($key, $this->fillable)) {
+                if (!in_array($key, $this->guarded)) {
+                    $this->setAttribute($key, $value);
+                }
+            }
+        }
+        return $this;
+    }
+
     public function save()
     {
-        if ($this->exists) {
-            return $this->performUpdate();
-        } else {
-            return $this->performInsert();
-        }
-    }
-    
-    protected function performInsert()
-    {
-        $attributes = $this->attributes;
-        unset($attributes[static::$primaryKey]);
-        
-        $id = Capsule::table(static::$table)->insertGetId($attributes);
-        $this->setAttribute(static::$primaryKey, $id);
-        $this->exists = true;
-        $this->original = $this->attributes;
-        
-        return true;
-    }
-    
-    protected function performUpdate()
-    {
-        $attributes = $this->attributes;
-        $id = $attributes[static::$primaryKey];
-        unset($attributes[static::$primaryKey]);
-        
-        Capsule::table(static::$table)
-            ->where(static::$primaryKey, $id)
-            ->update($attributes);
+        try {
+            $now = date('Y-m-d H:i:s');
             
-        $this->original = $this->attributes;
-        return true;
-    }
-    
-    public function delete()
-    {
-        if (!$this->exists) {
+            if (empty($this->attributes['id'])) {
+                try {
+                    $now = date('Y-m-d H:i:s');
+                    // Exclude 'table' property from attributes
+                    $data = $this->attributes;
+                    if (isset($data['table'])) {
+                        unset($data['table']);
+                    }
+                    if (empty($data['id'])) {
+                        // Insert
+                        if ($this->timestamps) {
+                            $data['created_at'] = $now;
+                            $data['updated_at'] = $now;
+                        }
+                        $id = static::query()->insertGetId($data);
+                        if ($id) {
+                            $this->attributes['id'] = $id;
+                            return true;
+                        }
+                        return false;
+                    } else {
+                        // Update
+                        if ($this->timestamps) {
+                            $data['updated_at'] = $now;
+                        }
+                        return (bool)static::query()->where('id', $data['id'])->update($data);
+                    }
+                } catch (Exception $e) {
+                    error_log('Failed to save model: ' . $e->getMessage());
+                    return false;
+                }
+            return false;
+            }
+        } catch (Exception $e) {
+            error_log('Failed to save model: ' . $e->getMessage());
             return false;
         }
-        
-        Capsule::table(static::$table)
-            ->where(static::$primaryKey, $this->getAttribute(static::$primaryKey))
-            ->delete();
-            
-        $this->exists = false;
-        return true;
     }
-    
-    public static function count()
+
+    public function delete()
     {
-        return Capsule::table(static::$table)->count();
+        if (!empty($this->attributes['id'])) {
+            try {
+                return static::query()
+                    ->where('id', $this->attributes['id'])
+                    ->delete();
+            } catch (Exception $e) {
+                error_log('Failed to delete model: ' . $e->getMessage());
+                return false;
+            }
+        }
+        return false;
     }
-    
+
     public static function orderBy($column, $direction = 'asc')
     {
-        $query = Capsule::table(static::$table)->orderBy($column, $direction);
-        return new \ZeeWay\Models\QueryBuilder($query, static::class);
+        return static::query()->orderBy($column, $direction);
     }
-    
-    public function belongsTo($related, $foreignKey = null, $ownerKey = null)
-    {
-        $foreignKey = $foreignKey ?: $this->getForeignKey($related);
-        $ownerKey = $ownerKey ?: (new $related)->getKeyName();
-        
-        return $related::find($this->getAttribute($foreignKey));
-    }
-    
-    public function hasMany($related, $foreignKey = null, $localKey = null)
-    {
-        $foreignKey = $foreignKey ?: $this->getForeignKey(static::class);
-        $localKey = $localKey ?: static::$primaryKey;
-        
-        return $related::where($foreignKey, $this->getAttribute($localKey));
-    }
-    
-    public static function with($relations)
-    {
-        // Basic implementation - in a real ORM this would be more complex
-        return static::all();
-    }
-    
-    protected function getForeignKey($class)
-    {
-        return strtolower(class_basename($class)) . '_id';
-    }
-    
-    public function getKeyName()
-    {
-        return static::$primaryKey;
-    }
-    
-    public function toArray()
-    {
-        return $this->attributes;
-    }
-}
 
-/**
- * Query builder helper class
- */
-class QueryBuilder
-{
-    protected $query;
-    protected $model;
-    
-    public function __construct($query, $model = null)
+    public static function orderByDesc($column)
     {
-        $this->query = $query;
-        $this->model = $model;
+        return static::orderBy($column, 'desc');
     }
-    
-    public function get()
+
+    // Relationship methods
+    protected function belongsTo($related, $foreignKey, $ownerKey = 'id')
     {
-        $results = $this->query->get();
-        return $results->map(function($item) {
-            return new $this->model((array)$item);
-        });
+        $relatedInstance = new $related();
+        $relatedTable = method_exists($relatedInstance, 'getTable') ? 
+            $relatedInstance->getTable() : 
+            static::getTableFromClassName($related);
+            
+        $query = static::getCapsule()->table($relatedTable)
+            ->where($ownerKey, $this->getAttribute($foreignKey))
+            ->first();
+            
+        return $query ? new $related((array)$query) : null;
     }
-    
-    public function first()
+
+    protected function hasMany($related, $foreignKey, $localKey = 'id')
     {
-        $result = $this->query->first();
-        return $result ? new $this->model((array)$result) : null;
+        $relatedInstance = new $related();
+        $relatedTable = method_exists($relatedInstance, 'getTable') ? 
+            $relatedInstance->getTable() : 
+            static::getTableFromClassName($related);
+            
+        $results = static::getCapsule()->table($relatedTable)
+            ->where($foreignKey, $this->getAttribute($localKey))
+            ->get();
+            
+        return array_map(function($result) use ($related) {
+            return new $related((array)$result);
+        }, (array)$results);
     }
-    
-    public function count()
+
+    protected function hasOne($related, $foreignKey, $localKey = 'id')
     {
-        return $this->query->count();
+        $relatedInstance = new $related();
+        $relatedTable = method_exists($relatedInstance, 'getTable') ? 
+            $relatedInstance->getTable() : 
+            static::getTableFromClassName($related);
+            
+        $query = static::getCapsule()->table($relatedTable)
+            ->where($foreignKey, $this->getAttribute($localKey))
+            ->first();
+            
+        return $query ? new $related((array)$query) : null;
     }
-    
-    public function where($column, $operator = null, $value = null)
+
+    private static function getTableFromClassName($className)
     {
-        if (func_num_args() === 2) {
-            $value = $operator;
-            $operator = '=';
+        $class = basename(str_replace('\\', '/', $className));
+        return 'mod_zw_' . strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $class));
+    }
+
+    // Additional query methods
+    public static function whereNull($column)
+    {
+        return static::query()->whereNull($column);
+    }
+
+    public static function whereNotNull($column)
+    {
+        return static::query()->whereNotNull($column);
+    }
+
+    public static function whereIn($column, $values)
+    {
+        return static::query()->whereIn($column, $values);
+    }
+
+    public static function avg($column)
+    {
+        try {
+            return static::query()->avg($column);
+        } catch (Exception $e) {
+            error_log('Failed to calculate average: ' . $e->getMessage());
+            return 0;
         }
-        
-        $this->query->where($column, $operator, $value);
-        return $this;
     }
-    
-    public function orderBy($column, $direction = 'asc')
-    {
-        $this->query->orderBy($column, $direction);
-        return $this;
-    }
-    
-    public function selectRaw($expression)
-    {
-        $this->query->selectRaw($expression);
-        return $this;
-    }
-    
-    public function groupBy(...$columns)
-    {
-        $this->query->groupBy(...$columns);
-        return $this;
-    }
-    
-    public function limit($limit)
-    {
-        $this->query->limit($limit);
-        return $this;
-    }
-}
 
-// Helper function for now()
-if (!function_exists('now')) {
-    function now() {
-        return date('Y-m-d H:i:s');
+    public static function first()
+    {
+        try {
+            $result = static::query()->first();
+            return $result ? new static((array)$result) : null;
+        } catch (Exception $e) {
+            error_log('Failed to find first model: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    public function update(array $attributes)
+    {
+        foreach ($attributes as $key => $value) {
+            if (empty($this->fillable) || in_array($key, $this->fillable)) {
+                if (!in_array($key, $this->guarded)) {
+                    $this->setAttribute($key, $value);
+                }
+            }
+        }
+        return $this->save();
     }
 }

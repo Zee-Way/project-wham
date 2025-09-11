@@ -2,12 +2,17 @@
 
 namespace ZeeWay\Admin;
 
+use Exception;
+use Smarty;
+// ...existing code...
+use WHMCS\Database\Capsule;
 use ZeeWay\Models\Account;
 use ZeeWay\Models\PriceRule;
 use ZeeWay\Models\HealthCheck;
 use ZeeWay\Models\Snippet;
 use ZeeWay\Models\Secret;
 use ZeeWay\Models\AclRole;
+use ZeeWay\Services\SettingsService;
 use ZeeWay\Models\WpConnection;
 use ZeeWay\Models\WpMetrics;
 use ZeeWay\Models\WpEvents;
@@ -17,44 +22,146 @@ use ZeeWay\Services\BackupService;
 use ZeeWay\Services\SnippetService;
 use ZeeWay\Services\SecretService;
 use ZeeWay\Services\WordPressService;
+use ZeeWay\Services\PricingService;
 use ZeeWay\Admin\ControllerStubs;
+use WHMCS\Module\AbstractWidget;
+use WHMCS\Module\Registrar\LogicBoxes;
+use WHMCS\Carbon;
+use WHMCS\View\Template\Smarty as WhmcsSmarty;
+
+use function get_query_val;
 
 class Controller
 {
     use ControllerStubs;
+    
     private $vars;
     private $smarty;
+    private $settingsService;
     
     public function __construct($vars = [])
     {
         $this->vars = $vars;
+        $this->settingsService = new SettingsService();
         $this->initializeSmarty();
     }
     
+    /**
+     * Check if current admin has required permission
+     * 
+     * @param string $permission Permission key to check
+     * @throws \Exception if permission denied
+     */
+    private function requirePermission($permission)
+    {
+        try {
+            // Use the AclRole model directly for permission checking
+            \ZeeWay\Models\AclRole::requirePermission($permission);
+        } catch (\Exception $e) {
+            // Log the permission violation
+            if (function_exists('logActivity')) {
+                $adminId = $_SESSION['adminid'] ?? 'unknown';
+                logActivity("ZeeWay: Permission denied for admin {$adminId} accessing {$permission}", 0);
+            }
+            
+            // Re-throw the exception to block access
+            throw $e;
+        }
+    }
+    
+    private function checkDatabaseConnection()
+    {
+        try {
+            Capsule::connection()->getPdo();
+            return true;
+        } catch (\Exception $e) {
+            return false;
+        }
+    }
+    
+    private function checkFilePermissions()
+    {
+        $paths = [
+            __DIR__ . '/../../templates/admin/',
+            __DIR__ . '/../../assets/',
+            sys_get_temp_dir() . '/smarty_compile/',
+            sys_get_temp_dir() . '/smarty_cache/'
+        ];
+        
+        foreach ($paths as $path) {
+            if (!is_writable($path)) {
+                return false;
+            }
+        }
+        
+        return true;
+    }
+    
+    private function checkDependencies()
+    {
+        return [
+            'php_version' => version_compare(PHP_VERSION, '7.4.0', '>='),
+            'curl' => extension_loaded('curl'),
+            'json' => extension_loaded('json'),
+            'openssl' => extension_loaded('openssl'),
+            'pdo' => extension_loaded('pdo'),
+            'pdo_mysql' => extension_loaded('pdo_mysql')
+        ];
+    }
+    
+    private function parseFrequency($frequency)
+    {
+        if (preg_match('/(\d+)\s*(minute|hour|day|week|month)s?/', $frequency, $matches)) {
+            $value = (int)$matches[1];
+            switch ($matches[2]) {
+                case 'minute':
+                    return $value / 60;
+                case 'hour':
+                    return $value;
+                case 'day':
+                    return $value * 24;
+                case 'week':
+                    return $value * 24 * 7;
+                case 'month':
+                    return $value * 24 * 30;
+            }
+        }
+        return 1; // Default to 1 hour if unparseable
+    }
+    
+    private function getAddonSetting($key, $default = null)
+    {
+        return $this->settingsService->getSetting($key, $default);
+    }
+    
+
     private function initializeSmarty()
     {
         global $smarty;
-        
-        // Use WHMCS's global Smarty instance if available
-        if ($smarty && method_exists($smarty, 'fetch')) {
-            $this->smarty = $smarty;
-            return;
-        }
-        
-        // Initialize proper Smarty 3 instance for WHMCS compatibility
         try {
+            // Use WHMCS's global Smarty instance if available
+            if (isset($smarty) && method_exists($smarty, 'fetch')) {
+                $this->smarty = $smarty;
+                return;
+            }
+            // Fallback: Initialize local Smarty instance
+            if (!class_exists('Smarty')) {
+                if (defined('ROOTDIR') && file_exists(ROOTDIR . '/vendor/smarty/smarty/libs/Smarty.class.php')) {
+                    require_once ROOTDIR . '/vendor/smarty/smarty/libs/Smarty.class.php';
+                } else {
+                    error_log('Smarty library not found');
+                    throw new \RuntimeException('Smarty library not found');
+                }
+            }
             $this->smarty = new \Smarty();
             $this->smarty->setTemplateDir(__DIR__ . '/../../templates/admin/');
             $this->smarty->setCompileDir(sys_get_temp_dir() . '/smarty_compile/');
             $this->smarty->setCacheDir(sys_get_temp_dir() . '/smarty_cache/');
-            
-            // Create directories if they don't exist
             @mkdir(sys_get_temp_dir() . '/smarty_compile/', 0755, true);
             @mkdir(sys_get_temp_dir() . '/smarty_cache/', 0755, true);
-            
         } catch (\Exception $e) {
-            // If Smarty initialization fails, throw error - no fallback
-            throw new \Exception('Failed to initialize Smarty 3: ' . $e->getMessage());
+            error_log('Failed to initialize Smarty: ' . $e->getMessage());
+            echo '<div class="alert alert-danger">Smarty initialization error: ' . htmlspecialchars($e->getMessage()) . '</div>';
         }
     }
     
@@ -122,77 +229,99 @@ class Controller
     private function renderTemplate($templatePath)
     {
         $fullPath = __DIR__ . '/../../templates/admin/' . $templatePath;
-        
         if (!file_exists($fullPath)) {
-            return '<div class="alert alert-danger">Template not found: ' . $templatePath . '</div>';
+            error_log('Template not found: ' . $templatePath);
+            return '<div class="alert alert-danger">Template not found: ' . htmlspecialchars($templatePath) . '</div>';
         }
-        
         // Assign CSS and JS assets
         $this->assign('cssPath', '../modules/addons/zeeway/assets/css/admin.css');
         $this->assign('jsPath', '../modules/addons/zeeway/assets/js/admin.js');
-        
-        $output = $this->smarty->fetch($fullPath);
-        
-        // Clear session messages after template is rendered to prevent reappearing on refresh
+        try {
+            $output = $this->smarty->fetch($fullPath);
+        } catch (\Exception $e) {
+            error_log('Smarty fetch error: ' . $e->getMessage());
+            return '<div class="alert alert-danger">Smarty fetch error: ' . htmlspecialchars($e->getMessage()) . '</div>';
+        }
         $this->clearSessionMessages();
-        
         return $output;
     }
     
-    public function dispatch($vars)
+    public function dispatch($action = 'dashboard')
     {
-        $this->vars = $vars;
-        $action = $this->sanitizeInput($_GET['action'] ?? 'dashboard', 'alphanumeric');
+        $action = $this->sanitizeInput($action, 'alphanumeric');
         
+    // ...existing code...
         try {
             switch ($action) {
+                case 'dashboard':
+                    $stats = $this->handleDashboard();
+                    echo $this->renderDashboard($stats['vars']['stats'] ?? []);
+                    return;
                 case 'accounts':
-                    return $this->handleAccounts();
+                    echo $this->handleAccounts();
+                    return;
                 case 'pricing':
-                    return $this->handlePricing();
+                    echo $this->handlePricing();
+                    return;
                 case 'health':
-                    return $this->handleHealth();
-                case 'snippets':
-                    return $this->handleSnippets();
-                case 'secrets':
-                    return $this->handleSecrets();
+                    echo $this->handleHealth();
+                    return;
                 case 'wordpress':
-                    return $this->handleWordPress();
-                case 'get_wp_connection_details':
-                    return $this->getWpConnectionDetails();
-                case 'refresh_wp_connection':
-                    return $this->refreshWpConnection();
-                case 'create_wp_ticket':
-                    return $this->createWpTicket();
-                case 'get_wp_email_templates':
-                    return $this->getWpEmailTemplates();
-                case 'settings':
-                    return $this->handleSettings();
+                    echo $this->handleWordPress();
+                    return;
+                case 'snippets':
+                    echo $this->handleSnippets();
+                    return;
+                case 'secrets':
+                    echo $this->handleSecrets();
+                    return;
                 case 'permissions':
-                    return $this->handlePermissions();
+                    echo $this->handlePermissions();
+                    return;
+                case 'settings':
+                    echo $this->handleSettings();
+                    return;
+                case 'sla-thresholds':
+                    echo $this->handleSlaThresholds();
+                    return;
+                case 'system_requirements':
+                    echo $this->handleSystemRequirements();
+                    return;
+                case 'get_wp_connection_details':
+                    echo $this->getWpConnectionDetails();
+                    return;
+                case 'refresh_wp_connection':
+                    echo $this->refreshWpConnection();
+                    return;
+                case 'create_wp_ticket':
+                    echo $this->createWpTicket();
+                    return;
+                case 'get_wp_email_templates':
+                    echo $this->getWpEmailTemplates();
+                    return;
                 case 'ajax':
-                    // Handle Controller-specific AJAX methods
                     header('Content-Type: application/json');
                     $response = $this->handleAjax();
                     echo $response;
                     exit;
                 default:
-                    return $this->handleDashboard();
+                    return;
             }
         } catch (\Exception $e) {
+            echo '<div style="color:red">DEBUG: Exception: ' . htmlspecialchars($e->getMessage()) . '</div>';
             return $this->renderError('Error: ' . $e->getMessage());
         }
     }
     
     private function handleAccounts()
     {
-        AclRole::requirePermission('zeeway.manageAccounts');
+        AclRole::requirePermission('zw.accounts.manage');
         
         if ($_POST) {
             return $this->handleAccountsPost();
         }
         
-        $accounts = Account::with('secret')->get();
+        $accounts = Account::fetchAll();
         
         $this->assign('accounts', $accounts);
         $this->assign('pageTitle', 'Manage LB Accounts');
@@ -350,7 +479,7 @@ class Controller
     
     private function handlePricing()
     {
-        AclRole::requirePermission('zeeway.managePricing');
+        AclRole::requirePermission('zw.pricing.manage');
         
         if ($_POST) {
             return $this->handlePricingPost();
@@ -425,8 +554,8 @@ class Controller
             'enabled' => isset($_POST['enabled']) ? 1 : 0
         ];
         
-        $guardrails = new MarginGuardrails();
-        $errors = $guardrails->validateRuleConfiguration($ruleData);
+        $pricingService = new PricingService();
+        $errors = $pricingService->validateRuleConfiguration($ruleData);
         
         if (!empty($errors)) {
             throw new \Exception('Validation errors: ' . implode(', ', $errors));
@@ -440,7 +569,7 @@ class Controller
     
     private function handleHealth()
     {
-        AclRole::requirePermission('zeeway.runHealth');
+        AclRole::requirePermission('zw.health.run');
         
         if ($_POST) {
             return $this->handleHealthPost();
@@ -491,7 +620,7 @@ class Controller
     
     private function handleSnippets()
     {
-        AclRole::requirePermission('zeeway.useSnippets');
+        AclRole::requirePermission('zw.snippets.view');
         
         if ($_POST) {
             return $this->handleSnippetsPost();
@@ -536,7 +665,7 @@ class Controller
     
     private function createSnippet()
     {
-        AclRole::requirePermission('zeeway.editSnippets');
+        AclRole::requirePermission('zw.snippets.manage');
         
         $snippetData = [
             'slug' => $_POST['slug'],
@@ -560,20 +689,19 @@ class Controller
     
     private function handleSecrets()
     {
-        AclRole::requirePermission('zeeway.viewSecrets');
+        AclRole::requirePermission('zw.secrets.view');
         
         if ($_POST) {
             return $this->handleSecretsPost();
         }
         
-        $secrets = Secret::orderBy('name')->get();
-        $secretsNeedingRotation = Secret::getSecretsNeedingRotation();
-        
-        $this->assign('secrets', $secrets);
-        $this->assign('secretsNeedingRotation', $secretsNeedingRotation);
-        $this->assign('pageTitle', 'Secrets Vault');
-        
-        return $this->renderTemplate('secrets.tpl');
+    $secretsRaw = Secret::orderBy('name')->get();
+    $secrets = $secretsRaw->map(function($row) { return new Secret((array)$row); })->all();
+    $secretsNeedingRotation = Secret::getSecretsNeedingRotation();
+    $this->assign('secrets', $secrets);
+    $this->assign('secretsNeedingRotation', $secretsNeedingRotation);
+    $this->assign('pageTitle', 'Secrets Vault');
+    return $this->renderTemplate('secrets.tpl');
     }
     
     private function handleSecretsPost()
@@ -598,7 +726,7 @@ class Controller
     
     private function createSecret()
     {
-        AclRole::requirePermission('zeeway.editSecrets');
+        AclRole::requirePermission('zw.secrets.manage');
         
         $name = $_POST['name'] ?? '';
         $value = $_POST['value'] ?? '';
@@ -688,6 +816,22 @@ class Controller
         }
         
         $this->redirect('addonmodules.php?module=zeeway&action=settings');
+    }
+    
+    private function handleSystemRequirements()
+    {
+        try {
+            $requirements = \ZeeWay\Services\LicensingService::getSystemRequirementsReport();
+            
+            $this->assign('requirements', $requirements);
+            $this->assign('page_title', 'System Requirements');
+            
+            return $this->renderTemplate('system_requirements.tpl');
+            
+        } catch (Exception $e) {
+            $this->addErrorMessage('Unable to check system requirements: ' . $e->getMessage());
+            return $this->renderTemplate('admin/error.tpl');
+        }
     }
     
     private function handleAjax()
@@ -810,31 +954,69 @@ class Controller
     
     private function fetchPrices()
     {
-        return json_encode([
-            'success' => true,
-            'prices' => [
-                'basic' => 9.99,
-                'pro' => 19.99,
-                'enterprise' => 39.99
-            ]
-        ]);
+        try {
+            $this->requirePermission('zw.pricing.manage');
+
+            $accountId = $_POST['account_id'] ?? null;
+            $guardrails = new \ZeeWay\Services\MarginGuardrails();
+            $results = $guardrails->fetchAndCachePrices($accountId);
+
+            return json_encode([
+                'success' => true,
+                'result' => $results
+            ]);
+        } catch (\Exception $e) {
+            return json_encode([
+                'success' => false,
+                'error' => 'Failed to fetch prices: ' . $e->getMessage()
+            ]);
+        }
     }
     
     private function simulatePricing()
     {
-        return json_encode([
-            'success' => true,
-            'simulation' => 'Pricing simulation completed',
-            'estimated_revenue' => 1250.00
-        ]);
+        try {
+            $this->requirePermission('zw.pricing.manage');
+
+            $ruleId = $_POST['rule_id'] ?? null;
+            $guardrails = new \ZeeWay\Services\MarginGuardrails();
+            $simulations = $guardrails->simulatePriceUpdates($ruleId);
+
+            return json_encode([
+                'success' => true,
+                'simulation' => $simulations
+            ]);
+        } catch (\Exception $e) {
+            return json_encode([
+                'success' => false,
+                'error' => 'Simulation failed: ' . $e->getMessage()
+            ]);
+        }
     }
     
     private function applyPricing()
     {
-        return json_encode([
-            'success' => true,
-            'message' => 'Pricing rules applied successfully'
-        ]);
+        try {
+            // Require permission to apply pricing
+            $this->requirePermission('zw.pricing.manage');
+
+            $ruleId = $_POST['rule_id'] ?? null;
+            $dryRun = (isset($_POST['dry_run']) && $_POST['dry_run']) ? true : false;
+
+            $guardrails = new \ZeeWay\Services\MarginGuardrails();
+            $result = $guardrails->applyPriceUpdates($ruleId, $dryRun);
+
+            return json_encode([
+                'success' => true,
+                'message' => $dryRun ? 'Dry-run completed' : 'Pricing rules applied successfully',
+                'result' => $result
+            ]);
+        } catch (\Exception $e) {
+            return json_encode([
+                'success' => false,
+                'error' => 'Failed to apply pricing: ' . $e->getMessage()
+            ]);
+        }
     }
     
     private function revealSecret()
@@ -855,60 +1037,210 @@ class Controller
     
     private function getHealthOverview()
     {
-        return json_encode([
-            'success' => true,
-            'overview' => [
-                'total_checks' => 15,
-                'passed' => 13,
-                'failed' => 1,
-                'warnings' => 1
-            ]
-        ]);
+        try {
+            $monitor = new HealthMonitor();
+            $lastDay = date('Y-m-d H:i:s', strtotime('-24 hours'));
+            
+            $totalChecks = \WHMCS\Database\Capsule::table('mod_zw_health_checks')->where('checked_at', '>', $lastDay)->count();
+            $passedChecks = \WHMCS\Database\Capsule::table('mod_zw_health_checks')->where('checked_at', '>', $lastDay)
+                                     ->where('status', 'pass')
+                                     ->count();
+            $failedChecks = \WHMCS\Database\Capsule::table('mod_zw_health_checks')->where('checked_at', '>', $lastDay)
+                                     ->where('status', 'fail')
+                                     ->count();
+            $warningChecks = \WHMCS\Database\Capsule::table('mod_zw_health_checks')->where('checked_at', '>', $lastDay)
+                                      ->where('status', 'warning')
+                                      ->count();
+
+            return json_encode([
+                'success' => true,
+                'overview' => [
+                    'total_checks' => $totalChecks,
+                    'passed' => $passedChecks,
+                    'failed' => $failedChecks,
+                    'warnings' => $warningChecks,
+                    'health_score' => $totalChecks > 0 ? round(($passedChecks / $totalChecks) * 100, 1) : 100
+                ]
+            ]);
+        } catch (\Exception $e) {
+            return json_encode([
+                'success' => false,
+                'error' => 'Failed to get health overview: ' . $e->getMessage()
+            ]);
+        }
     }
     
     private function getPerformanceHistory()
     {
-        return json_encode([
-            'success' => true,
-            'history' => [
-                ['date' => '2025-08-29', 'performance' => 95.2],
-                ['date' => '2025-08-28', 'performance' => 97.1],
-                ['date' => '2025-08-27', 'performance' => 94.8]
-            ]
-        ]);
+        try {
+            $history = [];
+            $daysToShow = 7;
+            
+            for ($i = $daysToShow - 1; $i >= 0; $i--) {
+                $date = date('Y-m-d', strtotime("-$i days"));
+                $nextDate = date('Y-m-d', strtotime("-" . ($i - 1) . " days"));
+                
+                $totalChecks = \WHMCS\Database\Capsule::table('mod_zw_health_checks')->where('checked_at', '>=', $date)
+                                        ->where('checked_at', '<', $nextDate)
+                                        ->count();
+                $passedChecks = \WHMCS\Database\Capsule::table('mod_zw_health_checks')->where('checked_at', '>=', $date)
+                                         ->where('checked_at', '<', $nextDate)
+                                         ->where('status', 'pass')
+                                         ->count();
+                
+                $performance = $totalChecks > 0 ? round(($passedChecks / $totalChecks) * 100, 1) : 100;
+                
+                $history[] = [
+                    'date' => $date,
+                    'performance' => $performance,
+                    'total_checks' => $totalChecks,
+                    'passed_checks' => $passedChecks
+                ];
+            }
+            
+            return json_encode([
+                'success' => true,
+                'history' => $history
+            ]);
+        } catch (\Exception $e) {
+            return json_encode([
+                'success' => false,
+                'error' => 'Failed to get performance history: ' . $e->getMessage()
+            ]);
+        }
     }
     
     private function autoSave()
     {
-        return json_encode([
-            'success' => true,
-            'message' => 'Auto-save completed'
-        ]);
+        try {
+            $data = json_decode(file_get_contents('php://input'), true);
+            
+            if (!$data || !isset($data['type']) || !isset($data['content'])) {
+                throw new \Exception('Invalid auto-save data');
+            }
+            
+            switch ($data['type']) {
+                case 'snippet':
+                    if (!isset($data['id'])) {
+                        throw new \Exception('Snippet ID required for auto-save');
+                    }
+                    $snippet = Snippet::findOrFail($data['id']);
+                    $snippet->template_markdown = $data['content'];
+                    $snippet->save();
+                    break;
+                    
+                case 'price_rule':
+                    if (!isset($data['id'])) {
+                        throw new \Exception('Rule ID required for auto-save');
+                    }
+                    $rule = PriceRule::findOrFail($data['id']);
+                    $rule->fill($data['content']);
+                    $rule->save();
+                    break;
+                    
+                default:
+                    throw new \Exception('Unsupported auto-save type');
+            }
+            
+            return json_encode([
+                'success' => true,
+                'message' => 'Auto-save completed successfully',
+                'timestamp' => date('Y-m-d H:i:s')
+            ]);
+        } catch (\Exception $e) {
+            return json_encode([
+                'success' => false,
+                'error' => 'Auto-save failed: ' . $e->getMessage()
+            ]);
+        }
     }
     
     private function bulkAccountAction()
     {
-        return json_encode([
-            'success' => true,
-            'message' => 'Bulk action completed'
-        ]);
+        try {
+            $data = json_decode(file_get_contents('php://input'), true);
+            
+            if (!$data || !isset($data['action']) || !isset($data['account_ids'])) {
+                throw new \Exception('Invalid bulk action data');
+            }
+            
+            $accounts = [];
+            foreach ($data['account_ids'] as $accountId) {
+                $accounts[] = Account::findOrFail($accountId);
+            }
+            
+            $results = [];
+            foreach ($accounts as $account) {
+                try {
+                    switch ($data['action']) {
+                        case 'test_connection':
+                            $result = $account->testConnection();
+                            break;
+                        case 'check_ip':
+                            $result = ['success' => true, 'ip' => $account->checkEgressIP()];
+                            break;
+                        case 'enable':
+                            $account->enabled = 1;
+                            $account->save();
+                            $result = ['success' => true];
+                            break;
+                        case 'disable':
+                            $account->enabled = 0;
+                            $account->save();
+                            $result = ['success' => true];
+                            break;
+                        default:
+                            throw new \Exception('Unsupported bulk action');
+                    }
+                    $results[$account->id] = ['success' => true, 'result' => $result];
+                } catch (\Exception $e) {
+                    $results[$account->id] = ['success' => false, 'error' => $e->getMessage()];
+                }
+            }
+            
+            return json_encode([
+                'success' => true,
+                'results' => $results
+            ]);
+        } catch (\Exception $e) {
+            return json_encode([
+                'success' => false,
+                'error' => 'Bulk action failed: ' . $e->getMessage()
+            ]);
+        }
     }
     
     private function getSystemStatus()
     {
         try {
-            // Get real counts from the database
-            $accountsCount = Account::count();
-            $activeRules = PriceRule::where('enabled', 1)->count();
-            $healthChecksCount = HealthCheck::where('checked_at', '>', date('Y-m-d H:i:s', strtotime('-24 hours')))->count();
+            $accountsCount = Account::fetchAll();
+            $activeRules = Capsule::table('mod_zw_price_rules')->where('enabled', 1)->count();
+            $lastDay = date('Y-m-d H:i:s', strtotime('-24 hours'));
+            $healthChecksCount = \WHMCS\Database\Capsule::table('mod_zw_health_checks')->where('checked_at', '>', $lastDay)->count();
+            
+            // Check cron jobs
+            $lastCronRun = \WHMCS\Database\Capsule::table('mod_zw_cron_log')
+                ->orderBy('run_at', 'desc')
+                ->first();
+                
+            // Get addon version from config
+            $version = \WHMCS\Database\Capsule::table('tbladdonmodules')
+                ->where('module', 'zeeway')
+                ->where('setting', 'version')
+                ->value('value') ?? '1.0.0';
             
             return json_encode([
                 'success' => true,
-                'accounts_count' => $accountsCount,
+                'accounts_count' => count($accountsCount),
                 'active_rules' => $activeRules,
                 'health_checks_count' => $healthChecksCount,
-                'last_cron_run' => date('Y-m-d H:i:s'),
-                'version' => '1.0.0'
+                'last_cron_run' => $lastCronRun ? $lastCronRun->run_at : null,
+                'version' => $version,
+                'system_checks' => [
+                    'database' => $this->checkDatabaseConnection(),
+                    'file_permissions' => $this->checkFilePermissions(),
+                    'dependencies' => $this->checkDependencies()
+                ]
             ]);
         } catch (\Exception $e) {
             return json_encode([
@@ -920,15 +1252,56 @@ class Controller
     
     private function getCronStatus()
     {
-        return json_encode([
-            'success' => true,
-            'jobs' => [
-                ['name' => 'Health Check Monitor', 'status' => 'ok', 'last_run' => date('Y-m-d H:i:s')],
-                ['name' => 'Price Updates', 'status' => 'ok', 'last_run' => date('Y-m-d H:i:s')],
-                ['name' => 'Backup Monitoring', 'status' => 'ok', 'last_run' => date('Y-m-d H:i:s')],
-                ['name' => 'Account Sync', 'status' => 'warning', 'last_run' => date('Y-m-d H:i:s', strtotime('-2 hours'))]
-            ]
-        ]);
+        try {
+            $jobs = [
+                'health_monitor' => ['name' => 'Health Check Monitor', 'frequency' => '1 hour'],
+                'price_updates' => ['name' => 'Price Updates', 'frequency' => '6 hours'],
+                'backup_monitor' => ['name' => 'Backup Monitoring', 'frequency' => '12 hours'],
+                'account_sync' => ['name' => 'Account Sync', 'frequency' => '1 hour']
+            ];
+            
+            $statuses = [];
+            foreach ($jobs as $key => $job) {
+                $lastRun = \WHMCS\Database\Capsule::table('mod_zw_cron_log')
+                    ->where('job', $key)
+                    ->orderBy('run_at', 'desc')
+                    ->first();
+                
+                $status = 'unknown';
+                $lastRunTime = null;
+                
+                if ($lastRun) {
+                    $lastRunTime = $lastRun->run_at;
+                    $hoursSinceRun = (time() - strtotime($lastRunTime)) / 3600;
+                    
+                    // Determine status based on job frequency
+                    $expectedHours = $this->parseFrequency($job['frequency']);
+                    if ($hoursSinceRun <= $expectedHours) {
+                        $status = $lastRun->success ? 'ok' : 'error';
+                    } else {
+                        $status = 'warning';
+                    }
+                }
+                
+                $statuses[] = [
+                    'name' => $job['name'],
+                    'status' => $status,
+                    'last_run' => $lastRunTime,
+                    'frequency' => $job['frequency']
+                ];
+            }
+            
+            return json_encode([
+                'success' => true,
+                'jobs' => $statuses
+            ]);
+            
+        } catch (\Exception $e) {
+            return json_encode([
+                'success' => false,
+                'error' => 'Failed to get cron status: ' . $e->getMessage()
+            ]);
+        }
     }
     
     private function runSystemCheck()
@@ -1013,8 +1386,8 @@ class Controller
             'success' => true,
             'updates' => [
                 'accounts_count' => Account::count(),
-                'active_rules' => PriceRule::where('enabled', 1)->count(),
-                'health_issues' => HealthCheck::where('status', 'fail')->where('checked_at', '>', date('Y-m-d H:i:s', strtotime('-24 hours')))->count(),
+                'active_rules' => Capsule::table('mod_zw_price_rules')->where('enabled', 1)->count(),
+                'health_issues' => \WHMCS\Database\Capsule::table('mod_zw_health_checks')->where('status', 'fail')->where('checked_at', '>', date('Y-m-d H:i:s', strtotime('-24 hours')))->count(),
                 'last_updated' => date('Y-m-d H:i:s')
             ]
         ]);
@@ -1239,20 +1612,51 @@ class Controller
     
     private function handleDashboard()
     {
-        $stats = [
-            'accounts_count' => Account::count(),
-            'active_rules' => PriceRule::where('enabled', 1)->count(),
-            'recent_health_issues' => HealthCheck::where('status', 'fail')
-                                               ->where('checked_at', '>', date('Y-m-d H:i:s', strtotime('-24 hours')))
-                                               ->count(),
-            'snippets_count' => Snippet::where('enabled', 1)->count()
-        ];
+        // Debug: Ensure this method is reached
+        ini_set('display_errors', 1);
+        ini_set('display_startup_errors', 1);
+        error_reporting(E_ALL);
+        try {
+            $stats = [
+                'accounts_count' => (int)\WHMCS\Database\Capsule::table('mod_zw_lb_accounts')->count(),
+                'active_rules' => (int)\WHMCS\Database\Capsule::table('mod_zw_price_rules')->where('enabled', 1)->count(),
+                'recent_health_issues' => (int)\WHMCS\Database\Capsule::table('mod_zw_health_checks')
+                    ->where('status', 'fail')
+                    ->where('checked_at', '>', date('Y-m-d H:i:s', strtotime('-24 hours')))
+                    ->count(),
+                'snippets_count' => (int)\WHMCS\Database\Capsule::table('mod_zw_snippets')->where('enabled', 1)->count()
+            ];
+        } catch (\Throwable $e) {
+            $stats = [
+                'accounts_count' => 0,
+                'active_rules' => 0,
+                'recent_health_issues' => 0,
+                'snippets_count' => 0
+            ];
+        }
         
-        return $this->renderDashboard($stats);
+        // Get system requirements
+        try {
+            $requirements = \ZeeWay\Services\LicensingService::getSystemRequirementsReport();
+            $this->assign('requirements', $requirements);
+        } catch (\Exception $e) {
+            // If we can't check requirements, don't break the dashboard
+            $this->assign('requirements', null);
+        }
+        
+        // Assign stats to template
+        $this->assign('stats', $stats);
+        
+        // Return WHMCS-compatible string for Smarty template rendering
+        return $this->renderTemplate('dashboard.tpl');
     }
     
     private function renderDashboard($stats)
     {
+        // Debug: Ensure this method is reached
+        if (empty($stats)) {
+            echo '<div style="color:red">No dashboard stats available.</div>';
+        }
         $moduleLink = 'addonmodules.php?module=zeeway';
         
         return '
@@ -1363,11 +1767,11 @@ class Controller
     
     private function handleWordPress()
     {
-        AclRole::requirePermission('zeeway.viewWordPress');
+        AclRole::requirePermission('zw.wp.view');
         
         // Get all WordPress connections with their latest metrics
         $connections = WpConnection::with(['service', 'latestMetrics', 'events'])
-                                 ->orderBy('created_at', 'desc')
+                                 ->orderByDesc('created_at')
                                  ->get();
         
         // Calculate summary statistics
@@ -1561,7 +1965,7 @@ class Controller
             $content = $this->generateWpTicketContent($connection);
             
             // Create ticket using WHMCS API
-            $result = localAPI('OpenTicket', [
+            $result = \localAPI('OpenTicket', [
                 'clientid' => $connection->service->userid ?? 0,
                 'deptid' => 1, // Support department
                 'subject' => $subject,
@@ -1736,24 +2140,71 @@ class Controller
     
     private function getAddonSettings()
     {
-        return \WHMCS\Database\Capsule::table('tbladdonmodules')
-                                     ->where('module', 'zeeway')
-                                     ->pluck('value', 'setting')
-                                     ->toArray();
+        return $this->settingsService->getAllSettings();
     }
     
     private function updateAddonSetting($setting, $value)
     {
-        \WHMCS\Database\Capsule::table('tbladdonmodules')
-                               ->updateOrInsert(
-                                   ['module' => 'zeeway', 'setting' => $setting],
-                                   ['value' => $value, 'updated_at' => \WHMCS\Database\Capsule::raw('NOW()')]
-                               );
+        $this->settingsService->updateSettings([$setting => $value]);
     }
     
+    public function settings()
+    {
+        $validSettings = [
+            'enable_margin_guardrails',
+            'enable_health_monitoring',
+            'enable_backup_awareness',
+            'enable_client_diagnostics',
+            'enable_smart_snippets',
+            'webhook_url',
+            'health_check_interval',
+            'price_sync_schedule',
+            'backup_check_frequency',
+            'show_backup_crosssell',
+            'show_diagnostic_widget',
+            'enable_wp_sso_integration',
+            'access'
+        ];
+        
+        $settings = [];
+        foreach ($validSettings as $setting) {
+            $settings[$setting] = $this->getAddonSetting($setting);
+        }
+        $this->assign('settings', $settings);
+        $this->assign('pageTitle', 'ZeeWay Settings');
+        return $this->renderTemplate('settings.tpl');
+    }
+
+    public function save_settings()
+    {
+        try {
+            $settings = [];
+            foreach ($_POST as $key => $value) {
+                // Skip CSRF token and other form metadata
+                if (substr($key, 0, 1) === '_') {
+                    continue;
+                }
+                $settings[$key] = $value;
+            }
+            
+            try {
+                $this->settingsService->updateSettings($settings);
+                $this->addSuccessMessage('Settings updated successfully');
+            } catch (\InvalidArgumentException $e) {
+                $this->addErrorMessage($e->getMessage());
+                return $this->renderTemplate('settings.tpl');
+            }
+            
+            $this->redirect('addonmodules.php?module=zeeway&action=settings');
+        } catch (Exception $e) {
+            $this->addErrorMessage('Failed to save settings: ' . $e->getMessage());
+            return $this->renderTemplate('settings.tpl');
+        }
+    }
+
     private function handlePermissions()
     {
-        AclRole::requirePermission('zeeway.manageAccounts'); // Super admin level required
+        AclRole::requirePermission('zw.accounts.manage'); // Super admin level required
         
         if ($_POST) {
             return $this->handlePermissionsPost();
@@ -1807,5 +2258,33 @@ class Controller
         
         $this->addSuccessMessage('Permissions updated successfully');
         $this->redirect('addonmodules.php?module=zeeway&action=permissions');
+    }
+
+    private function handleSlaThresholds() {
+        $clientId = $_GET['client_id'] ?? null;
+        $metricType = $_GET['metric_type'] ?? null;
+        
+        // Get all clients for dropdown filter
+        $clients = Capsule::table('tblclients')
+            ->select('id', 'firstname', 'lastname', 'companyname')
+            ->orderBy('companyname')
+            ->orderBy('lastname')
+            ->get();
+        
+        // Get metric types
+        $metricTypes = ['response_time', 'uptime', 'error_rate', 'throughput'];
+        
+        // Prepare template variables
+        $templateVars = [
+            'clients' => $clients,
+            'metricTypes' => $metricTypes,
+            'selectedClientId' => $clientId,
+            'selectedMetricType' => $metricType,
+            'permissions' => [
+                'sla_thresholds' => true
+            ]
+        ];
+        
+        return $this->renderTemplate('admin.sla_thresholds', $templateVars);
     }
 }

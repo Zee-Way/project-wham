@@ -2,262 +2,205 @@
 
 namespace ZeeWay\Services;
 
+use ZeeWay\Models\Account;
 use ZeeWay\Models\WpConnection;
 use ZeeWay\Models\WpMetrics;
 use ZeeWay\Models\WpEvents;
+use ZeeWay\Models\PriceCache;
+use ZeeWay\Models\DiagnoseRun;
+use ZeeWay\Models\HealthCheck;
+use ZeeWay\Database\DB;
+use ZeeWay\Services\MarginGuardrails;
+use ZeeWay\Services\WordPressService;
+use ZeeWay\Services\BackupService;
+use ZeeWay\Services\ClientDiagnosticsService;
+use ZeeWay\Services\SecretService;
 
-class CronService
+use Exception;
+use DateTime;
+use DateInterval;
+
+/**
+ * Handles all cron job tasks for the ZeeWay module
+ */
+class CronService 
 {
     /**
-     * Run all WordPress connection probes
+     * Log execution of a cron job
+     */
+    private static function logCronExecution($task, $success, $error = null)
+    {
+        if ($success) {
+            logActivity("ZeeWay: Task $task completed successfully");
+        } else {
+            logActivity("ZeeWay Error: Task $task failed - $error");
+        }
+    }
+
+    /**
+     * Run price synchronization task
+     */
+    public static function executePriceSync()
+    {
+        try {
+            $guardrails = new MarginGuardrails();
+            
+            // Execute price sync steps
+            $fetchResults = $guardrails->fetchAndCachePrices();
+            $priceChanges = $guardrails->simulatePriceUpdates();
+            $applyResults = $guardrails->applyPriceUpdates();
+            
+            // Track stats
+            $stats = [
+                'cached' => count($fetchResults),
+                'changes' => count($priceChanges),
+                'applied' => count($applyResults)
+            ];
+            
+            self::logCronExecution('price_sync', true);
+            return ['success' => true] + $stats;
+            
+        } catch (Exception $e) {
+            self::logCronExecution('price_sync', false, $e->getMessage());
+            throw $e;
+        }
+    }
+
+    /**
+     * Run WordPress health checks
      */
     public static function probeWordPressConnections()
     {
-        $connections = WpConnection::where('status', WpConnection::STATUS_CONNECTED)->get();
-        $results = [];
-        
-        foreach ($connections as $connection) {
-            try {
-                $wpService = new WordPressService($connection);
-                $metrics = $wpService->fetchAndUpdateMetrics();
-                
-                $results[] = [
-                    'connection_id' => $connection->id,
-                    'service_id' => $connection->service_id,
-                    'status' => 'success',
-                    'metrics_updated' => $metrics !== null
-                ];
-                
-            } catch (\Exception $e) {
-                $results[] = [
-                    'connection_id' => $connection->id,
-                    'service_id' => $connection->service_id,
-                    'status' => 'error',
-                    'error' => $e->getMessage()
-                ];
-                
-                // Log connection error event
-                WpEvents::logConnectionLost($connection->id, $e->getMessage());
-            }
-        }
-        
-        return [
-            'processed' => count($connections),
-            'results' => $results,
-            'timestamp' => date('Y-m-d H:i:s')
-        ];
-    }
-    
-    /**
-     * Cleanup old WordPress events
-     */
-    public static function cleanupWordPressEvents($daysToKeep = 30)
-    {
-        $connections = WpConnection::all();
-        $totalCleaned = 0;
-        
-        foreach ($connections as $connection) {
-            $cleaned = WpEvents::cleanup($connection->id, $daysToKeep);
-            $totalCleaned += $cleaned;
-        }
-        
-        return [
-            'connections_processed' => count($connections),
-            'events_cleaned' => $totalCleaned,
-            'days_kept' => $daysToKeep
-        ];
-    }
-    
-    /**
-     * Generate health alerts for WordPress connections
-     */
-    public static function generateWordPressAlerts()
-    {
-        $connections = WpConnection::where('status', WpConnection::STATUS_CONNECTED)->get();
-        $alerts = [];
-        
-        foreach ($connections as $connection) {
-            $metrics = $connection->latestMetrics();
-            if (!$metrics) {
-                continue;
-            }
-            
-            // Check for critical security issues
-            if ($metrics->vuln_count_high > 0) {
-                $alerts[] = [
-                    'type' => 'security_critical',
-                    'connection_id' => $connection->id,
-                    'service_id' => $connection->service_id,
-                    'site_url' => $connection->site_url,
-                    'message' => $metrics->vuln_count_high . ' high-severity vulnerabilities detected',
-                    'priority' => 'high'
-                ];
-            }
-            
-            // Check for WordPress core updates
-            if ($metrics->updates_core > 0) {
-                $alerts[] = [
-                    'type' => 'core_updates',
-                    'connection_id' => $connection->id,
-                    'service_id' => $connection->service_id,
-                    'site_url' => $connection->site_url,
-                    'message' => 'WordPress core updates available',
-                    'priority' => 'medium'
-                ];
-            }
-            
-            // Check for SSL certificate expiration
-            if ($metrics->tls_days_left !== null && $metrics->tls_days_left < 30) {
-                $priority = $metrics->tls_days_left < 7 ? 'high' : 'medium';
-                
-                $alerts[] = [
-                    'type' => 'ssl_expiring',
-                    'connection_id' => $connection->id,
-                    'service_id' => $connection->service_id,
-                    'site_url' => $connection->site_url,
-                    'message' => 'SSL certificate expires in ' . $metrics->tls_days_left . ' days',
-                    'priority' => $priority
-                ];
-            }
-            
-            // Check for cron issues
-            if ($metrics->isCronOverdue()) {
-                $alerts[] = [
-                    'type' => 'cron_issues',
-                    'connection_id' => $connection->id,
-                    'service_id' => $connection->service_id,
-                    'site_url' => $connection->site_url,
-                    'message' => 'WordPress cron not running properly',
-                    'priority' => 'medium'
-                ];
-            }
-        }
-        
-        return [
-            'connections_checked' => count($connections),
-            'alerts_generated' => count($alerts),
-            'alerts' => $alerts
-        ];
-    }
-    
-    /**
-     * Update WordPress connection health scores
-     */
-    public static function updateWordPressHealthScores()
-    {
-        $connections = WpConnection::where('status', WpConnection::STATUS_CONNECTED)->get();
-        $updated = 0;
-        
-        foreach ($connections as $connection) {
-            $metrics = $connection->latestMetrics();
-            if ($metrics) {
-                // The health score is calculated dynamically in the WpMetrics model
-                // We could store it in a cache table for faster access if needed
-                $updated++;
-            }
-        }
-        
-        return [
-            'connections_processed' => count($connections),
-            'scores_updated' => $updated
-        ];
-    }
-    
-    /**
-     * Send digest emails for WordPress health issues
-     */
-    public static function sendWordPressDigest()
-    {
-        $alerts = static::generateWordPressAlerts();
-        
-        if (empty($alerts['alerts'])) {
-            return [
-                'emails_sent' => 0,
-                'message' => 'No alerts to send'
-            ];
-        }
-        
-        // Group alerts by priority
-        $highPriorityAlerts = array_filter($alerts['alerts'], function($alert) {
-            return $alert['priority'] === 'high';
-        });
-        
-        $mediumPriorityAlerts = array_filter($alerts['alerts'], function($alert) {
-            return $alert['priority'] === 'medium';
-        });
-        
-        // Send email to administrators (this would integrate with WHMCS email system)
-        $emailsSent = 0;
-        
-        if (!empty($highPriorityAlerts)) {
-            // Send immediate alert for high priority issues
-            $emailsSent += static::sendAlertEmail('high', $highPriorityAlerts);
-        }
-        
-        if (!empty($mediumPriorityAlerts)) {
-            // Send daily digest for medium priority issues
-            $emailsSent += static::sendAlertEmail('medium', $mediumPriorityAlerts);
-        }
-        
-        return [
-            'emails_sent' => $emailsSent,
-            'high_priority_alerts' => count($highPriorityAlerts),
-            'medium_priority_alerts' => count($mediumPriorityAlerts)
-        ];
-    }
-    
-    /**
-     * Send alert email (would integrate with WHMCS email system)
-     */
-    private static function sendAlertEmail($priority, $alerts)
-    {
-        // In a real implementation, this would use WHMCS email templates
-        // and send to configured admin email addresses
-        
-        $subject = 'WordPress Health Alert - ' . ucfirst($priority) . ' Priority';
-        $emailBody = static::buildAlertEmailBody($priority, $alerts);
-        
-        // This would use WHMCS localAPI to send emails
         try {
-            // Example of how to send email in WHMCS:
-            /*
-            $result = localAPI('SendEmail', [
-                'messagename' => 'zeeway_wordpress_alert',
-                'id' => 0, // Admin email
-                'customsubject' => $subject,
-                'custommessage' => $emailBody
-            ]);
-            */
+            $results = [];
+            $connections = DB::all('mod_zw_wp_connections', ['status' => 'connected']);
             
-            // For demo purposes, just log the email
-            error_log("WordPress Alert Email: $subject\n$emailBody");
+            foreach ($connections as $conn) {
+                try {
+                    // Services
+                    $wp = new WordPressService($conn['id']);
+                    $backup = new BackupService($conn['id']);
+                    $diag = new ClientDiagnosticsService($conn['id']);
+                    
+                    // Run checks
+                    $metrics = $wp->fetchMetricsFromWordPress();
+                    $backupStatus = $backup->probeBackupStatus($conn['id']);
+                    $healthStatus = $diag->runDiagnostics($conn['id'], null, 'cron');
+                    
+                    // Save results
+                    DB::transaction(function() use ($conn, $metrics, $backupStatus, $healthStatus) {
+                        WpMetrics::create($metrics);
+                        
+                        if ($backupStatus['changed']) {
+                            DB::update('mod_zw_backup_status', 
+                                ['connection_id' => $conn['id']], 
+                                $backupStatus['data']
+                            );
+                        }
+                        
+                        if ($healthStatus) {
+                            HealthCheck::create([
+                                'connection_id' => $conn['id'],
+                                'data' => json_encode($healthStatus)
+                            ]);
+                        }
+                    });
+                    
+                    $results[] = [
+                        'connection_id' => $conn['id'],
+                        'status' => 'success'
+                    ];
+                    
+                } catch (Exception $e) {
+                    WpEvents::create([
+                        'connection_id' => $conn['id'],
+                        'type' => 'error',
+                        'message' => $e->getMessage()
+                    ]);
+                    
+                    $results[] = [
+                        'connection_id' => $conn['id'],
+                        'status' => 'error',
+                        'error' => $e->getMessage()
+                    ];
+                }
+            }
             
-            return 1; // Number of emails sent
+            self::logCronExecution('wp_probe', true);
+            return $results;
             
-        } catch (\Exception $e) {
-            error_log("Failed to send WordPress alert email: " . $e->getMessage());
-            return 0;
+        } catch (Exception $e) {
+            self::logCronExecution('wp_probe', false, $e->getMessage());
+            throw $e;
         }
     }
-    
+
     /**
-     * Build alert email body
+     * Clean up old data based on retention periods
      */
-    private static function buildAlertEmailBody($priority, $alerts)
+    public static function cleanupOldData()
     {
-        $body = "WordPress Health Alert - " . ucfirst($priority) . " Priority\n\n";
-        $body .= "The following WordPress sites require attention:\n\n";
-        
-        foreach ($alerts as $alert) {
-            $body .= "Site: {$alert['site_url']}\n";
-            $body .= "Service ID: {$alert['service_id']}\n";
-            $body .= "Issue: {$alert['message']}\n";
-            $body .= "Type: {$alert['type']}\n\n";
+        try {
+            $results = [];
+            $now = new DateTime();
+            
+            // Delete old data using date intervals
+            $metrics = $now->modify('-30 days')->format('Y-m-d H:i:s');
+            $events = $now->modify('-90 days')->format('Y-m-d H:i:s');
+            $prices = $now->modify('-7 days')->format('Y-m-d H:i:s');
+            $diagnostics = $now->modify('-14 days')->format('Y-m-d H:i:s');
+            
+            // Execute cleanups
+            $results['metrics'] = DB::delete('mod_zw_wp_metrics', 
+                ['created_at' => ['<', $metrics]]
+            );
+            
+            $results['events'] = DB::delete('mod_zw_wp_events',
+                ['created_at' => ['<', $events]]
+            );
+            
+            $results['prices'] = DB::delete('mod_zw_price_cache',
+                ['created_at' => ['<', $prices]]
+            );
+            
+            $results['diagnostics'] = DB::delete('mod_zw_diagnose_runs',
+                ['created_at' => ['<', $diagnostics]]
+            );
+            
+            self::logCronExecution('cleanup', true);
+            return ['success' => true] + $results;
+            
+        } catch (Exception $e) {
+            self::logCronExecution('cleanup', false, $e->getMessage());
+            throw $e;
         }
-        
-        $body .= "Please review these issues in the ZeeWay admin panel.\n";
-        $body .= "Timestamp: " . date('Y-m-d H:i:s') . "\n";
-        
-        return $body;
+    }
+
+    /**
+     * Check for secrets that need rotation
+     */
+    public static function checkSecretRotation()
+    {
+        try {
+            $secretService = new SecretService();
+            $results = $secretService->checkSecrets();
+            
+            foreach ($results as $result) {
+                if ($result['needs_rotation']) {
+                    logActivity(sprintf(
+                        'ZeeWay Secret Rotation Alert: Secret %d is %d days old',
+                        $result['secret_id'],
+                        $result['age_days']
+                    ));
+                }
+            }
+            
+            self::logCronExecution('secret_rotation', true);
+            return ['success' => true, 'checked' => count($results)];
+            
+        } catch (Exception $e) {
+            self::logCronExecution('secret_rotation', false, $e->getMessage());
+            throw $e;
+        }
     }
 }

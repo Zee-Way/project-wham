@@ -197,14 +197,41 @@ var ZeeWayAdmin = {
     
     simulatePricing: function(ruleId) {
         var self = this;
-        
+        this.lastSimulation = { ruleId: ruleId || null, results: [] };
+
         this.ajax('simulate_pricing', {
             rule_id: ruleId
         }, function(response) {
-            if (response.success) {
-                self.showSimulationResults(response.data);
+            if (response && response.success) {
+                // Controller may return results under `simulation` or `data`
+                var payload = response.simulation || response.data || response.result || {};
+
+                // payload may be an object keyed by rule id -> [items]
+                var flat = [];
+                if (Array.isArray(payload)) {
+                    flat = payload;
+                } else {
+                    Object.keys(payload).forEach(function(key) {
+                        var entries = payload[key] || [];
+                        entries.forEach(function(e) {
+                            // Normalize shape: if e.simulation exists, merge fields
+                            var item = Object.assign({}, e);
+                            if (e.simulation) {
+                                item.new_price = e.simulation.new_price;
+                                item.margin = e.simulation.new_margin || 0;
+                                item.within_bounds = e.simulation.within_bounds;
+                            }
+                            // Ensure old_price present
+                            item.old_price = item.old_price || 0;
+                            flat.push(item);
+                        });
+                    });
+                }
+
+                self.lastSimulation.results = flat;
+                self.showSimulationResults(flat);
             } else {
-                self.showAlert('Simulation failed: ' + response.error, 'danger');
+                self.showAlert('Simulation failed: ' + (response && response.error ? response.error : 'Unknown error'), 'danger');
             }
         });
     },
@@ -212,58 +239,154 @@ var ZeeWayAdmin = {
     showSimulationResults: function(results) {
         var modal = $('#simulationModal');
         var container = $('#simulation-results');
-        
-        var html = '<div class="simulation-results">';
-        
-        if (results.length === 0) {
-            html += '<div class="alert alert-info">No price changes would be made.</div>';
-        } else {
-            html += '<div class="alert alert-warning">';
-            html += '<strong>Preview:</strong> The following changes would be made:';
-            html += '</div>';
-            
-            $.each(results, function(i, result) {
-                var changeClass = result.price_change > 0 ? 'price-increase' : 
-                                (result.price_change < 0 ? 'price-decrease' : 'no-change');
-                
-                html += '<div class="simulation-item ' + changeClass + '">';
-                html += '<h6>' + result.product_name + ' (' + result.term + ')</h6>';
-                html += '<div class="row">';
-                html += '<div class="col-md-4">Current: $' + result.old_price.toFixed(2) + '</div>';
-                html += '<div class="col-md-4">New: $' + result.new_price.toFixed(2) + '</div>';
-                html += '<div class="col-md-4">Change: <span class="price-change ' + 
-                       (result.price_change > 0 ? 'positive' : 'negative') + '">$' + 
-                       result.price_change.toFixed(2) + '</span></div>';
-                html += '</div>';
-                html += '<small class="text-muted">Margin: ' + result.margin.toFixed(2) + '%</small>';
-                html += '</div>';
-            });
+        var self = this;
+        if (!results || results.length === 0) {
+            container.html('<div class="alert alert-info">No price changes would be made.</div>');
+            modal.modal('show');
+            return;
         }
-        
-        html += '</div>';
-        container.html(html);
+
+        // Normalize rows
+        var rows = results.map(function(r) {
+            var oldPrice = parseFloat(r.old_price || 0) || 0;
+            var newPrice = 0;
+            if (!isNaN(parseFloat(r.new_price))) newPrice = parseFloat(r.new_price);
+            else if (r.simulation && !isNaN(parseFloat(r.simulation.new_price))) newPrice = parseFloat(r.simulation.new_price);
+            var margin = parseFloat(r.margin || (r.simulation && r.simulation.new_margin) || 0) || 0;
+            var status = r.status || (r.within_bounds === false ? 'skipped' : 'would_update');
+            if (r.status === 'updated') status = 'updated';
+            return {
+                rule_id: r.rule_id || null,
+                product_id: r.product_id || null,
+                product_name: r.product_name || r.product || ('Product ' + (r.product_id || '')),
+                term: r.term || '',
+                old_price: oldPrice,
+                new_price: newPrice,
+                change: newPrice - oldPrice,
+                margin: margin,
+                status: status
+            };
+        });
+
+        // Support grouping by rule id
+        var grouped = {};
+        rows.forEach(function(r) {
+            var key = r.rule_id || 'global';
+            grouped[key] = grouped[key] || [];
+            grouped[key].push(r);
+        });
+
+        // Store for pagination/filtering
+        this._simulationRows = rows;
+        this._simulationGrouped = grouped;
+        this._simulationPage = 0;
+
+        // Render first page
+        this._renderSimulationTable();
         modal.modal('show');
+    },
+
+    _renderSimulationTable: function() {
+        var self = this;
+        var container = $('#simulation-results');
+        var search = $('#simulation-search').val() || '';
+        var pageSize = parseInt($('#simulation-page-size').val() || '25', 10);
+        var page = this._simulationPage || 0;
+
+        var filtered = this._simulationRows.filter(function(r) {
+            if (!search) return true;
+            var s = search.toLowerCase();
+            return (r.product_name && r.product_name.toLowerCase().indexOf(s) !== -1) || (r.term && r.term.toLowerCase().indexOf(s) !== -1);
+        });
+
+        var total = filtered.length;
+        var pages = Math.max(1, Math.ceil(total / pageSize));
+        if (page >= pages) page = pages - 1;
+        if (page < 0) page = 0;
+        this._simulationPage = page;
+
+        var start = page * pageSize;
+        var slice = filtered.slice(start, start + pageSize);
+
+        var html = '<div class="table-responsive"><table class="table table-condensed table-striped">';
+        html += '<thead><tr><th>Product</th><th>Term</th><th>Old</th><th>New</th><th>Change</th><th>Margin</th><th>Status</th></tr></thead><tbody>';
+        slice.forEach(function(r) {
+            var changeClass = r.change > 0 ? 'text-success' : (r.change < 0 ? 'text-danger' : '');
+            html += '<tr>' +
+                    '<td>' + self.htmlEscape(r.product_name) + '</td>' +
+                    '<td>' + self.htmlEscape(r.term) + '</td>' +
+                    '<td>$' + r.old_price.toFixed(2) + '</td>' +
+                    '<td>$' + r.new_price.toFixed(2) + '</td>' +
+                    '<td class="' + changeClass + '">$' + r.change.toFixed(2) + '</td>' +
+                    '<td>' + r.margin.toFixed(2) + '%</td>' +
+                    '<td>' + r.status + '</td>' +
+                    '</tr>';
+        });
+        html += '</tbody></table></div>';
+
+        html += '<div class="text-muted small">Showing ' + (start + 1) + ' - ' + (Math.min(start + pageSize, total)) + ' of ' + total + ' items</div>';
+
+        container.html(html);
+
+        // Update pagination UI
+        $('#simulation-pagination').text('Page ' + (this._simulationPage + 1) + ' of ' + pages + '');
+        $('#simulation-prev').off('click').on('click', function() {
+            if (self._simulationPage > 0) { self._simulationPage--; self._renderSimulationTable(); }
+        });
+        $('#simulation-next').off('click').on('click', function() {
+            if (self._simulationPage < pages - 1) { self._simulationPage++; self._renderSimulationTable(); }
+        });
+
+        // Wire search, page size and export
+        $('#simulation-search').off('keyup').on('keyup', function() { self._simulationPage = 0; self._renderSimulationTable(); });
+        $('#simulation-page-size').off('change').on('change', function() { self._simulationPage = 0; self._renderSimulationTable(); });
+        $('#simulation-export').off('click').on('click', function() { self._exportSimulationCSV(filtered); });
+    },
+
+    _exportSimulationCSV: function(rows) {
+        var csv = 'Product,Term,Old,New,Change,Margin,Status\n';
+        rows.forEach(function(r) {
+            csv += '"' + (r.product_name || '') + '","' + (r.term || '') + '",' + (r.old_price || 0).toFixed(2) + ',' + (r.new_price || 0).toFixed(2) + ',' + (r.change || 0).toFixed(2) + ',' + (r.margin || 0).toFixed(2) + ',' + (r.status || '') + '\n';
+        });
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'zeeway_pricing_simulation.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    },
+
+
+    // Render apply results (similar to simulation results)
+    showApplyResults: function(results) {
+        // Reuse showSimulationResults for now but mark updated statuses
+        this.showSimulationResults(results);
     },
     
     applyPricing: function(ruleId) {
         var self = this;
-        
-        if (!confirm('Apply pricing changes? This will update WHMCS product prices immediately.')) {
-            return;
-        }
-        
-        this.ajax('apply_pricing', {
-            rule_id: ruleId
-        }, function(response) {
-            if (response.success) {
-                self.showAlert('Pricing changes applied successfully!', 'success');
-                setTimeout(function() {
-                    location.reload();
-                }, 2000);
-            } else {
-                self.showAlert('Failed to apply pricing: ' + response.error, 'danger');
-            }
-        });
+        var proceed = function(dryRun) {
+            self.ajax('apply_pricing', {
+                rule_id: ruleId,
+                dry_run: dryRun ? 1 : 0
+            }, function(response) {
+                if (response && response.success) {
+                    self.showAlert(response.message || 'Pricing changes applied', 'success');
+                    setTimeout(function() { location.reload(); }, 1500);
+                } else {
+                    self.showAlert('Failed to apply pricing: ' + (response && response.error ? response.error : 'Unknown error'), 'danger');
+                }
+            });
+        };
+
+        // Confirm with dry-run option
+        var dryRunChecked = $('#dry-run-toggle').is(':checked');
+        var prompt = dryRunChecked ? 'Execute dry-run and record simulated audits? (no WHMCS changes will be made)' : 'Apply pricing changes? This will update WHMCS product prices immediately.';
+        if (!confirm(prompt)) return;
+        proceed(dryRunChecked);
     },
     
     // Secret Management Functions
@@ -538,6 +661,16 @@ var ZeeWayAdmin = {
         var regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         return regex.test(email);
     },
+
+    htmlEscape: function(str) {
+        if (!str && str !== 0) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    },
     
     isValidUrl: function(url) {
         try {
@@ -588,6 +721,14 @@ window.simulatePricing = function(ruleId) {
 window.applyPricing = function(ruleId) {
     ZeeWayAdmin.applyPricing(ruleId);
 };
+
+// Bind modal apply button when document ready
+$(document).ready(function() {
+    $('#apply-from-modal').off('click').on('click', function() {
+        var ruleId = ZeeWayAdmin.lastSimulation && ZeeWayAdmin.lastSimulation.ruleId ? ZeeWayAdmin.lastSimulation.ruleId : null;
+        ZeeWayAdmin.applyPricing(ruleId);
+    });
+});
 
 window.revealSecret = function(secretId) {
     var reason = $('#reveal-reason').val();

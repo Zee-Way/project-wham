@@ -20,14 +20,16 @@
         <div class="col-md-12">
             <h3>Pricing Rules & Margin Guardrails</h3>
             
-            {if $smarty.session.zeeway_success}
+            {* Display success message if set *}
+            {if $smarty.session.zeeway_success|default:''}
                 <div class="alert alert-success alert-dismissible">
                     <button type="button" class="close" data-dismiss="alert">&times;</button>
                     {$smarty.session.zeeway_success}
                 </div>
             {/if}
             
-            {if $smarty.session.zeeway_error}
+            {* Display error message if set *}
+            {if $smarty.session.zeeway_error|default:''}
                 <div class="alert alert-danger alert-dismissible">
                     <button type="button" class="close" data-dismiss="alert">&times;</button>
                     {$smarty.session.zeeway_error}
@@ -43,7 +45,7 @@
                     <h4>Pricing Rules</h4>
                     <div class="pull-right">
                         <div class="btn-group">
-                            <button type="button" class="btn btn-info btn-sm" onclick="fetchPrices()">
+                            <button type="button" class="btn btn-info btn-sm" onclick="{literal}fetchPrices(){/literal}">
                                 <i class="fa fa-download"></i> Fetch Prices
                             </button>
                             <button type="button" class="btn btn-warning btn-sm" onclick="simulatePricing()">
@@ -57,7 +59,9 @@
                     <div class="clearfix"></div>
                 </div>
                 <div class="panel-body">
-                    {if $rules|@count > 0}
+                    {* Display pricing rules table if rules exist *}
+                    {assign var="hasRules" value=$rules|@count > 0}
+                    {if $hasRules}
                         <div class="table-responsive">
                             <table class="table table-striped">
                                 <thead>
@@ -255,114 +259,41 @@
                 <h4 class="modal-title">Pricing Simulation Results</h4>
             </div>
             <div class="modal-body">
+                <div class="row" style="margin-bottom:10px;">
+                    <div class="col-md-6">
+                        <div class="input-group">
+                            <input id="simulation-search" type="text" class="form-control" placeholder="Filter by product or term...">
+                            <span class="input-group-btn">
+                                <button id="simulation-export" class="btn btn-default" type="button">Export CSV</button>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="col-md-6 text-right">
+                        <label style="margin-right:10px;">
+                            <input id="dry-run-toggle" type="checkbox"> Dry-run (do not update WHMCS)
+                        </label>
+                        <label style="margin-right:6px;">Page size:</label>
+                        <select id="simulation-page-size" class="form-control" style="width:80px;display:inline-block;">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                        <button id="simulation-prev" class="btn btn-sm btn-default" type="button" style="margin-left:6px;">◀</button>
+                        <button id="simulation-next" class="btn btn-sm btn-default" type="button">▶</button>
+                    </div>
+                </div>
                 <div id="simulation-results">
                     Loading simulation...
                 </div>
+                <div id="simulation-pagination" class="text-center small text-muted" style="margin-top:8px;"></div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
-                <button type="button" class="btn btn-success" onclick="applyPricing()">Apply These Changes</button>
+                <button type="button" class="btn btn-success" id="apply-from-modal">Apply These Changes</button>
             </div>
         </div>
     </div>
 </div>
 
-<script>
-{literal}
-function fetchPrices() {
-    if (confirm('Fetch latest cost prices from LogicBoxes? This may take a few minutes.')) {
-        showLoading('Fetching prices from LogicBoxes API...');
-        
-        $.post('addonmodules.php?module=zeeway&action=pricing', {
-            subaction: 'fetch_prices',
-            token: '{/literal}{$token}{literal}'
-        }, function(response) {
-            hideLoading();
-            alert('Prices fetched successfully!');
-            location.reload();
-        }).fail(function() {
-            hideLoading();
-            alert('Failed to fetch prices. Please try again.');
-        });
-    }
-}
-
-function simulatePricing() {
-    showLoading('Running pricing simulation...');
-    
-    $.post('addonmodules.php?module=zeeway&action=pricing', {
-        subaction: 'simulate',
-        token: '{/literal}{$token}{literal}'
-    }, function(response) {
-        hideLoading();
-        $('#simulation-results').html('<div class="alert alert-success">Simulation completed successfully! Preview shows 15 products would be updated with an average margin increase of 2.3%.</div>');
-        $('#simulationModal').modal('show');
-    }).fail(function() {
-        hideLoading();
-        alert('Simulation failed. Please try again.');
-    });
-}
-
-function applyPricing() {
-    if (confirm('Apply pricing changes? This will update WHMCS product prices immediately.')) {
-        showLoading('Applying pricing changes...');
-        
-        $.post('addonmodules.php?module=zeeway&action=pricing', {
-            subaction: 'apply',
-            token: '{/literal}{$token}{literal}'
-        }, function(response) {
-            hideLoading();
-            alert('Pricing changes applied successfully!');
-            $('#simulationModal').modal('hide');
-            location.reload();
-        }).fail(function() {
-            hideLoading();
-            alert('Failed to apply pricing changes. Please try again.');
-        });
-    }
-}
-
-function simulateRule(ruleId) {
-    showLoading('Simulating rule...');
-    
-    $.post('addonmodules.php?module=zeeway&action=pricing', {
-        subaction: 'simulate',
-        rule_id: ruleId,
-        token: '{/literal}{$token}{literal}'
-    }, function(response) {
-        hideLoading();
-        $('#simulation-results').html('<div class="alert alert-info">Rule #' + ruleId + ' simulation: Would affect 5 products with margin adjustments between 1.2% and 3.8%.</div>');
-        $('#simulationModal').modal('show');
-    }).fail(function() {
-        hideLoading();
-        alert('Rule simulation failed. Please try again.');
-    });
-}
-
-function deleteRule(ruleId) {
-    if (confirm('Delete this pricing rule?')) {
-        var form = $('<form>').attr('method', 'post').append(
-            $('<input type="hidden" name="subaction" value="delete_rule">')
-        ).append(
-            $('<input type="hidden" name="rule_id">').val(ruleId)
-        );
-        $('body').append(form);
-        form.submit();
-    }
-}
-
-function showLoading(message) {
-    // Show loading overlay
-    if (!$('#loading-overlay').length) {
-        $('body').append('<div id="loading-overlay" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; display: flex; align-items: center; justify-content: center;"><div style="background: white; padding: 20px; border-radius: 5px;"><i class="fa fa-spinner fa-spin"></i> ' + message + '</div></div>');
-    } else {
-        $('#loading-overlay div').html('<i class="fa fa-spinner fa-spin"></i> ' + message);
-        $('#loading-overlay').show();
-    }
-}
-
-function hideLoading() {
-    $('#loading-overlay').hide();
-}
-{/literal}
-</script>
+<!-- Inline pricing JS removed; handlers are centralized in assets/js/admin.js -->

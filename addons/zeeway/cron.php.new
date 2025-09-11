@@ -1,0 +1,91 @@
+<?php
+/**
+ * ZeeWay Module Cron Jobs
+ *
+ * @package    WHMCS
+ * @author     ZeeWay Development Team
+ * @copyright  Copyright (c) ZeeWay 2025
+ */
+
+namespace ZeeWay;
+
+use Exception;
+use WHMCS\Database\Capsule;
+
+// Import Services
+use ZeeWay\Services\MarginGuardrails;
+use ZeeWay\Services\HealthMonitor;
+use ZeeWay\Services\BackupService;
+use ZeeWay\Services\SecretService;
+use ZeeWay\Services\CronService;
+
+// Import Models
+use ZeeWay\Models\PriceCache;
+use ZeeWay\Models\HealthCheck;
+use ZeeWay\Models\DiagnoseRun;
+
+// WHMCS initialization check
+if (!defined('WHMCS')) {
+    die('This file cannot be accessed directly');
+}
+
+// Initialize WHMCS environment
+require_once __DIR__ . '/../../../init.php';
+require_once __DIR__ . '/../../../includes/functions.php';
+
+/**
+ * Execute ZeeWay cron tasks
+ *
+ * @param string|null $task Task to execute (hourly|daily|weekly|secrets)
+ * @return bool Success status
+ */
+function executeZeeWayCron($task = null) {
+    try {
+        // Initialize database connection
+        $pdo = Capsule::connection()->getPdo();
+        
+        switch ($task) {
+            case 'hourly':
+                // Run hourly tasks
+                CronService::probeWordPressConnections();
+                CronService::checkHealthMetrics();
+                break;
+                
+            case 'daily':
+                // Run daily maintenance
+                CronService::executePriceSync();
+                CronService::cleanupOldData();
+                CronService::checkSecretRotation();
+                break;
+                
+            case 'weekly':
+                // Run weekly maintenance
+                CronService::auditPricingRules();
+                CronService::cleanupOldLogs();
+                break;
+                
+            case 'secrets':
+                // Rotate secrets
+                SecretService::rotateExpiredSecrets();
+                break;
+                
+            default:
+                echo "Usage: php cron.php [hourly|daily|weekly|secrets]\n";
+                exit(1);
+        }
+        
+        echo "ZeeWay cron job completed successfully\n";
+        return true;
+        
+    } catch (Exception $e) {
+        error_log("ZeeWay Cron Error: " . $e->getMessage());
+        echo "Error: " . $e->getMessage() . "\n";
+        return false;
+    }
+}
+
+// Main execution logic
+if (php_sapi_name() === 'cli') {
+    global $argv;
+    exit(executeZeeWayCron($argv[1] ?? null) ? 0 : 1);
+}

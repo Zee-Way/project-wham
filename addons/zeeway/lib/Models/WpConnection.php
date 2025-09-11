@@ -3,11 +3,11 @@
 namespace ZeeWay\Models;
 
 use WHMCS\Database\Capsule;
-use ZeeWay\Models\AbstractModel;
+use ZeeWay\Models\Model;
 use WHMCS\Security\Encryption;
 use Exception;
 
-class WpConnection extends AbstractModel
+class WpConnection extends Model
 {
     protected static $table = 'mod_zw_wp_connections';
     

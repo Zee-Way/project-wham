@@ -43,10 +43,10 @@
                     <h4>Existing Snippets</h4>
                     <div class="pull-right">
                         <div class="btn-group">
-                            <button type="button" class="btn btn-success btn-sm" onclick="createDefaultSnippets()">
+                            <button type="button" class="btn btn-success btn-sm" onclick="{literal}createDefaultSnippets(){/literal}">
                                 <i class="fa fa-magic"></i> Create Defaults
                             </button>
-                            <button type="button" class="btn btn-info btn-sm" onclick="exportSnippets()">
+                            <button type="button" class="btn btn-info btn-sm" onclick="{literal}exportSnippets(){/literal}">
                                 <i class="fa fa-download"></i> Export
                             </button>
                             <button type="button" class="btn btn-warning btn-sm" onclick="$('#importModal').modal('show')">
@@ -146,7 +146,7 @@
                         <div class="form-group">
                             <label>Template Content</label>
                             <textarea name="template_markdown" class="form-control" rows="8" required placeholder="Enter your template content here..."></textarea>
-                            <small class="text-muted">Use tokens like {client_name} for dynamic content</small>
+                            <small class="text-muted">Use tokens like {literal}{client_name}{/literal} for dynamic content</small>
                         </div>
                         
                         <div class="form-group">

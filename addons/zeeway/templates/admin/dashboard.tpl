@@ -6,42 +6,74 @@
         <div class="col-md-12">
             <h3>Zee-Way Dashboard</h3>
             
-            {if $smarty.session.zeeway_success}
+            {* Display success message if set *}
+            {if $smarty.session.zeeway_success|default:''}
                 <div class="alert alert-success alert-dismissible">
-                    <button type="button" class="close" data-dismiss="alert">&times;</button>
-                    {$smarty.session.zeeway_success}
+                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                    {$smarty.session.zeeway_success|escape}
+                </div>
+            {/if}
+            
+            {* System Requirements Check *}
+            {if isset($requirements) and not $requirements.requirements_met}
+                <div class="alert alert-warning alert-dismissible">
+                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                    <h4><i class="fas fa-exclamation-triangle"></i> System Requirements Issue</h4>
+                    <p>Some system requirements are not met. This may affect addon functionality.</p>
+                    <a href="addonmodules.php?module=zeeway&action=system_requirements" class="btn btn-warning btn-sm">
+                        <i class="fas fa-cogs"></i> View Details
+                    </a>
                 </div>
             {/if}
         </div>
     </div>
     
     <div class="row">
+        {* LogicBoxes Accounts Stats *}
         <div class="col-md-3">
             <div class="panel panel-primary">
                 <div class="panel-body text-center">
-                    <h2>{$stats.accounts_count}</h2>
+                    <h2>{$stats.accounts_count|intval}</h2>
                     <p>LogicBoxes Accounts</p>
-                    <a href="addonmodules.php?module=zeeway&action=accounts" class="btn btn-primary btn-sm">Manage</a>
+                    <a href="addonmodules.php?module=zeeway&action=accounts" class="btn btn-primary btn-sm">
+                        <i class="fa fa-users"></i> Manage
+                    </a>
                 </div>
             </div>
         </div>
         
+        {* Pricing Rules Stats *}
         <div class="col-md-3">
             <div class="panel panel-success">
                 <div class="panel-body text-center">
-                    <h2>{$stats.active_rules}</h2>
+                    <h2>{$stats.active_rules|intval}</h2>
                     <p>Active Price Rules</p>
-                    <a href="addonmodules.php?module=zeeway&action=pricing" class="btn btn-success btn-sm">Configure</a>
+                    <a href="addonmodules.php?module=zeeway&action=pricing" class="btn btn-success btn-sm">
+                        <i class="fa fa-cog"></i> Configure
+                    </a>
                 </div>
             </div>
         </div>
         
+        {* Health Issues Stats *}
+        {assign var="healthIssues" value=$stats.recent_health_issues|intval}
+        {if $healthIssues > 0}
+            {assign var="healthClass" value="danger"}
+        {else}
+            {assign var="healthClass" value="info"}
+        {/if}
         <div class="col-md-3">
-            <div class="panel {if $stats.recent_health_issues > 0}panel-danger{else}panel-info{/if}">
+            <div class="panel panel-{$healthClass}">
                 <div class="panel-body text-center">
-                    <h2>{$stats.recent_health_issues}</h2>
+                    <h2>{$healthIssues}</h2>
                     <p>Health Issues (24h)</p>
-                    <a href="addonmodules.php?module=zeeway&action=health" class="btn {if $stats.recent_health_issues > 0}btn-danger{else}btn-info{/if} btn-sm">Monitor</a>
+                    <a href="addonmodules.php?module=zeeway&action=health" class="btn btn-{$healthClass} btn-sm">
+                        <i class="fa fa-heartbeat"></i> Monitor
+                    </a>
                 </div>
             </div>
         </div>
@@ -129,6 +161,9 @@
             </div>
         </div>
     </div>
+    
+    <h1>Dashboard Template Loaded</h1>
+    <pre>{$stats|@print_r}</pre>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

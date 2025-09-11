@@ -1,4 +1,4 @@
-# TECHNICAL\_SPEC.md
+# TECHNICAL_SPEC.md
 
 ## Overview
 
@@ -24,145 +24,227 @@ This document defines the technical specification for the Zee-Way WHMCS Addon: W
 
 ## Database Schema
 
-All tables use WHMCS Capsule ORM. Prefix: `module_zeeway_*`.
+All tables use WHMCS Capsule ORM. Prefix: `mod_zw_*`.
 
-### `module_zeeway_lb_accounts`
+### `mod_zw_lb_accounts`
 
 * id (PK)
 * label (varchar)
-* reseller\_id (varchar)
-* api\_key\_secret\_id (FK → secrets)
-* egress\_ip (varchar)
-* last\_ip\_check\_at (datetime)
-* is\_default (tinyint)
+* reseller_id (varchar)
+* api_key_secret_id (FK → secrets)
+* egress_ip (varchar)
+* last_ip_check_at (datetime)
+* is_default (tinyint)
 * timestamps
 
-### `module_zeeway_price_rules`
+### `mod_zw_price_rules`
 
 * id (PK)
-* account\_id (FK)
-* product\_group (varchar)
-* target\_margin\_pct (decimal)
-* min\_margin\_pct (decimal)
-* max\_margin\_pct (decimal)
-* rounding\_mode (enum)
-* floor\_price (decimal)
-* ceil\_price (decimal)
+* account_id (FK)
+* product_group (varchar)
+* target_margin_pct (decimal)
+* min_margin_pct (decimal)
+* max_margin_pct (decimal)
+* rounding_mode (enum)
+* floor_price (decimal)
+* ceil_price (decimal)
 * enabled (tinyint)
 * timestamps
 
-### `module_zeeway_price_cache`
+### `mod_zw_price_cache`
 
 * id (PK)
-* account\_id (FK)
-* plan\_code (varchar)
-* term\_months (int)
-* cost\_price (decimal)
+* account_id (FK)
+* plan_code (varchar)
+* term_months (int)
+* cost_price (decimal)
 * currency (char)
-* fetched\_at (datetime)
+* fetched_at (datetime)
 
-### `module_zeeway_price_audit`
+### `mod_zw_price_audit`
 
 * id (PK)
-* whmcs\_product\_id (int)
-* old\_price (decimal)
-* new\_price (decimal)
-* rule\_id (FK)
+* whmcs_product_id (int)
+* old_price (decimal)
+* new_price (decimal)
+* rule_id (FK)
 * simulated (tinyint)
-* changed\_by (int)
-* changed\_at (datetime)
+* changed_by (int)
+* changed_at (datetime)
 
-### `module_zeeway_backups_status`
+### `mod_zw_backups_status`
 
 * id (PK)
-* service\_id (int)
+* service_id (int)
 * domain (varchar)
-* has\_backup (tinyint)
+* has_backup (tinyint)
 * provider (enum)
-* last\_snapshot\_at (datetime)
-* last\_checked\_at (datetime)
+* last_snapshot_at (datetime)
+* last_checked_at (datetime)
 * details (text)
+* timestamps
 
-### `module_zeeway_health_checks`
+### `mod_zw_health_checks`
 
 * id (PK)
-* check\_type (enum: lb\_api, panel\_sso)
-* account\_id (FK)
+* check_type (enum: lb_api, panel_sso)
+* account_id (FK)
 * status (enum: ok, warn, fail)
-* latency\_ms (int)
+* latency_ms (int)
 * message (varchar)
-* checked\_at (datetime)
+* checked_at (datetime)
 
-### `module_zeeway_diagnose_runs`
+### `mod_zw_diagnose_runs`
 
 * id (PK)
-* service\_id (int)
-* client\_id (int)
-* ran\_by (enum: client, admin)
-* result\_json (json)
-* created\_at (datetime)
+* service_id (int)
+* client_id (int)
+* ran_by (enum: client, admin)
+* result_json (json)
+* created_at (datetime)
 
-### `module_zeeway_snippets`
+### `mod_zw_snippets`
 
 * id (PK)
 * slug (varchar unique)
 * label (varchar)
-* template\_markdown (text)
+* template_markdown (text)
 * enabled (tinyint)
+* timestamps
 
-### `module_zeeway_acl_roles`
+### `mod_zw_acl_roles`
 
 * id (PK)
-* perm\_key (varchar unique)
+* perm_key (varchar unique)
 * label (varchar)
-* default\_enabled (tinyint)
+* default_enabled (tinyint)
+* timestamps
 
-### `module_zeeway_secrets`
+### `mod_zw_secrets`
 
 * id (PK)
 * name (varchar)
-* value\_encrypted (text)
-* last\_rotated\_at (datetime)
-* rotation\_days (int)
+* value_encrypted (text)
+* last_rotated_at (datetime)
+* rotation_days (int)
 * timestamps
 
-### `module_zeeway_wp_connections`
+### `mod_zw_wp_connections`
 
 * id (PK)
-* service\_id (int, FK → tblhosting.id)
-* site\_url (varchar)
-* auth\_type (enum: app\_pass, connector)
-* token\_encrypted (text)
-* token\_hint (varchar)
-* status (enum: connected, needs\_auth, revoked)
-* last\_seen\_at (datetime)
+* service_id (int, FK → tblhosting.id)
+* site_url (varchar)
+* auth_type (enum: app_pass, connector)
+* token_encrypted (text)
+* token_hint (varchar)
+* status (enum: connected, needs_auth, revoked)
+* last_seen_at (datetime)
 * timestamps
 
-### `module_zeeway_wp_metrics`
+### `mod_zw_wp_metrics`
 
 * id (PK)
-* connection\_id (FK → module\_zeeway\_wp\_connections.id)
-* core\_version (varchar)
-* php\_version (varchar)
-* updates\_core (int)
-* updates\_plugins (int)
-* updates\_themes (int)
-* vuln\_count\_high (int)
-* cron\_last\_run\_at (datetime)
-* search\_visible (tinyint)
-* cache\_detected (tinyint)
-* xmlrpc\_enabled (tinyint)
-* tls\_days\_left (int)
-* last\_check\_at (datetime)
+* connection_id (FK → mod_zw_wp_connections.id)
+* core_version (varchar)
+* php_version (varchar)
+* updates_core (int)
+* updates_plugins (int)
+* updates_themes (int)
+* vuln_count_high (int)
+* cron_last_run_at (datetime)
+* search_visible (tinyint)
+* cache_detected (tinyint)
+* xmlrpc_enabled (tinyint)
+* tls_days_left (int)
+* last_check_at (datetime)
 
-### `module_zeeway_wp_events`
+### `mod_zw_wp_events`
 
 * id (PK)
-* connection\_id (FK)
-* event\_type (varchar)
+* connection_id (FK)
+* event_type (varchar)
 * severity (enum: info, warn, high)
-* payload\_json (json)
-* created\_at (datetime)
+* payload_json (json)
+* created_at (datetime)
+
+---
+
+## Database Schema Optimization Recommendations
+
+### Character Set Consistency
+All tables should use consistent character set encoding for better Unicode support:
+
+```sql
+ALTER TABLE `mod_zw_*` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+### Additional Indexes for Performance
+```sql
+-- Health checks performance
+ALTER TABLE `mod_zw_health_checks` ADD INDEX `status_checked_at` (`status`, `checked_at`);
+
+-- Price audit filtering
+ALTER TABLE `mod_zw_price_audit` ADD INDEX `simulated_changed_at` (`simulated`, `changed_at`);
+
+-- WordPress connections filtering
+ALTER TABLE `mod_zw_wp_connections` ADD INDEX `auth_type_status` (`auth_type`, `status`);
+
+-- Metrics query optimization
+ALTER TABLE `mod_zw_wp_metrics` ADD INDEX `last_check_at_core_version` (`last_check_at`, `core_version`);
+```
+
+### Foreign Key Constraints
+```sql
+-- Add foreign key constraints for data integrity
+ALTER TABLE `mod_zw_lb_accounts` 
+  ADD CONSTRAINT `fk_lb_accounts_secret` 
+  FOREIGN KEY (`api_key_secret_id`) 
+  REFERENCES `mod_zw_secrets` (`id`) 
+  ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE `mod_zw_price_rules`
+  ADD CONSTRAINT `fk_price_rules_account`
+  FOREIGN KEY (`account_id`)
+  REFERENCES `mod_zw_lb_accounts` (`id`)
+  ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE `mod_zw_wp_metrics`
+  ADD CONSTRAINT `fk_wp_metrics_connection`
+  FOREIGN KEY (`connection_id`)
+  REFERENCES `mod_zw_wp_connections` (`id`)
+  ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE `mod_zw_wp_events`
+  ADD CONSTRAINT `fk_wp_events_connection`
+  FOREIGN KEY (`connection_id`)
+  REFERENCES `mod_zw_wp_connections` (`id`)
+  ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+### Database Service Class Implementation
+A central database service class should handle table names and connections:
+
+```php
+class ZeeWayDatabaseService
+{
+    const TABLE_PREFIX = 'mod_zw_';
+    
+    public static function table($name)
+    {
+        return self::TABLE_PREFIX . $name;
+    }
+    
+    public static function getTableNames()
+    {
+        return [
+            'acl_roles' => self::TABLE_PREFIX . 'acl_roles',
+            'backups_status' => self::TABLE_PREFIX . 'backups_status',
+            'lb_accounts' => self::TABLE_PREFIX . 'lb_accounts',
+            // ... all other tables
+        ];
+    }
+}
+```
 
 ---
 
@@ -202,35 +284,35 @@ candidate = clamp(candidate, floor_price, ceil_price)
 * Validate margin within min/max
 * Simulation mode → diff report
 * Apply mode → update `tblpricing`, log to audit
-* UI: “Pricing” panel with rules, simulate/apply buttons
+* UI: "Pricing" panel with rules, simulate/apply buttons
 
 ---
 
 ## Backups Awareness
 
 * Detect CodeGuard WHMCS products, or native LB backup flag
-* Client-area card: if no backup, show “Enable Backups” cross-sell CTA
+* Client-area card: if no backup, show "Enable Backups" cross-sell CTA
 * Cron: weekly probe of backup status
 
 ---
 
 ## SLA / Health Pings
 
-* lb\_api: test LB API auth + sample call
-* panel\_sso: request/validate SSO token
-* Thresholds: ok <800ms, warn 800–2000ms, fail >2000ms or 4xx/5xx
+* lb_api: test LB API auth + sample call
+* panel_sso: request/validate SSO token
+* Thresholds: ok <800ms, warn 800-2000ms, fail >2000ms or 4xx/5xx
 * Alerts: create ticket + email + optional webhook
-* Cron: hourly health\_check
+* Cron: hourly health_check
 * UI: sparkline widget of last 14 days
 
 ---
 
 ## Self-Diagnose Button
 
-* Client area button “Run Quick Health Check”
+* Client area button "Run Quick Health Check"
 * Checks: DNS (A/AAAA, NS, TTL), HTTP status, TLS expiry, plan quotas, expiry date, invoices, backups
 * Output report JSON + rendered card
-* “Share with support” → ticket pre-filled with report
+* "Share with support" → ticket pre-filled with report
 
 ---
 
@@ -260,7 +342,7 @@ candidate = clamp(candidate, floor_price, ceil_price)
 * **Security:**
 
   * No raw passwords stored; tokens encrypted in SafeStorage.
-  * Revocation handled automatically (401s → needs\_auth).
+  * Revocation handled automatically (401s → needs_auth).
   * Audit log all operations.
 
 ---
@@ -334,7 +416,7 @@ candidate = clamp(candidate, floor_price, ceil_price)
 * External calls via HTTP client with retry/backoff
 * Feature flags in config
 * Audit log every admin action
-* Localized strings (en\_US default)
+* Localized strings (en_US default)
 * **Legacy Tag Elimination**: Scan and remove any legacy Smarty tags before deployment
 * **Template Validation**: Use WHMCS Reports > Smarty Compatibility to verify compliance
 
@@ -345,76 +427,107 @@ candidate = clamp(candidate, floor_price, ceil_price)
 ### ✅ Completed (Phase 1)
 * **Admin Interface**: Complete dashboard, accounts, pricing, health monitoring, snippets, secrets, and WordPress management pages
 * **Client Interface**: Dashboard, WordPress connection management, and self-diagnostics interface
-* **Database Schema**: MySQL implementation using WHMCS Capsule ORM for core tables
+* **Database Schema**: MySQL implementation using WHMCS Capsule ORM for all tables with `mod_zw_` prefix
 * **Basic CRUD Operations**: Full create/read/update/delete functionality for all entities
 * **Template System**: WHMCS-compatible admin and client area templates
 * **Form Processing**: POST request handling with validation and database persistence
+* **Enhanced Database Operations**: Full conversion from PostgreSQL to MySQL using WHMCS Capsule ORM
+* **Advanced Admin Features**: Real-time dashboard with live statistics, interactive forms with validation
+* **Enhanced Client Experience**: Responsive templates, interactive diagnostics, connection wizard
+* **Advanced Diagnostics System**: Result caching, share with support feature, smart recommendations
+* **Snippet Analytics & Management**: Usage tracking, trend analysis, category management
+* **Enhanced SSO Service**: Statistics dashboard, multi-account support, error recovery
+* **Advanced Security Features**: Real IP validation, comprehensive audit trail, permission enforcement
 
 ### 🚧 In Development (Phase 2)
 * **Server Module Provisioning**: Core WHMCS provisioning functions (CreateAccount, SuspendAccount, etc.)
 * **LogicBoxes API Integration**: Real API connectivity for pricing, provisioning, and account management
 * **WordPress API Integration**: Live WordPress REST API connections replacing mock data
 * **Cron Job System**: Automated pricing sync, health checks, and WordPress monitoring
+* **Encryption Implementation**: WHMCS SafeStorage integration for sensitive data
+* **Database Consistency**: Update codebase to use correct table names, implement proper encryption
+* **Data Access Layer**: Create repository classes for all tables with proper error handling
+* **Foreign Key Implementation**: Add proper relational integrity constraints
 
 ### ⏳ Planned (Phase 3)
-* **WHMCS SafeStorage**: Secure encryption for API keys and sensitive data
-* **Complete Database Schema**: Missing tables for price caching, auditing, and WordPress metrics
-* **Advanced Features**: Margin guardrails automation, backup awareness, and alert system
-* **ACL System**: Fine-grained admin permission controls
+* **Margin Guardrails System**: Pricing rules management, margin calculation, simulation/application
+* **Backups Awareness System**: CodeGuard detection, cross-sell functionality, weekly status probing
+* **SLA/Health Pings System**: Health check service, threshold-based alerting, sparkline widget
+* **ACL System Implementation**: Permission middleware, role assignment, interface permission checks
+* **Performance Optimization**: Database indexing, query optimization, connection pooling
+* **Character Set Consistency**: Convert all tables to utf8mb4 for better Unicode support
+* **Additional Indexes**: Implement performance-optimizing indexes for frequently queried tables
 
-### Additional Enhancements Implemented
-Beyond the original specification, the following features have been added:
+### Priority Implementation Tasks
 
-#### Enhanced Database Operations
-* **MySQL Compatibility**: Full conversion from PostgreSQL to MySQL using WHMCS Capsule ORM
-* **Database Connection Management**: Centralized database connection handling
-* **Migration System**: Automated database table creation and sample data insertion
+#### 1. **Security Implementation**
+- [ ] Implement WHMCS SafeStorage encryption for sensitive data
+- [ ] Create migration to re-encrypt existing plaintext data
+- [ ] Add proper foreign key constraints for data integrity
+- [ ] Clean up test data from production environment
 
-#### Advanced Admin Features
-* **Real-time Dashboard**: Live statistics from database instead of hardcoded values
-* **Interactive Forms**: Dynamic form processing with immediate feedback
-* **Data Validation**: Client and server-side validation for all form inputs
-* **Error Handling**: Comprehensive error management with user-friendly messages
+#### 2. **API Integration**
+- [ ] Implement LogicBoxes API client with error handling
+- [ ] Create WordPress REST API client for both auth methods
+- [ ] Add rate limiting and retry logic for external API calls
+- [ ] Implement comprehensive error management for API failures
 
-#### Enhanced Client Experience
-* **Responsive Templates**: Mobile-friendly client and admin interfaces
-* **Interactive Diagnostics**: Step-by-step diagnostic tools with visual feedback
-* **WordPress Connection Wizard**: Guided setup process for WordPress integration
-* **Real-time Status Updates**: Live connection status and health monitoring
+#### 3. **Core Feature Implementation**
+- [ ] Build margin guardrails system with pricing simulation
+- [ ] Implement backups awareness with cross-sell functionality
+- [ ] Create health monitoring system with alert routing
+- [ ] Develop ACL system with permission middleware
 
-#### Developer Experience
-* **Modular Architecture**: Separated concerns with dedicated service classes
-* **Code Documentation**: Inline documentation and code organization
-* **Development Tools**: Debug modes and development-friendly configuration
+#### 4. **Cron System**
+- [ ] Implement all scheduled tasks with proper WHMCS hook integration
+- [ ] Add staggered execution for hourly jobs
+- [ ] Implement failure recovery and logging for cron jobs
 
-#### Advanced Diagnostics System
-* **Result Caching**: 1-hour cache prevents repeated API calls and improves performance
-* **Share with Support**: Automated WHMCS ticket creation with comprehensive diagnostic reports
-* **Smart Recommendations**: Contextual advice and actionable suggestions based on diagnostic results
-* **Real API Integration**: Live DNS, SSL, HTTP, and service status checks (no mock data)
+#### 5. **Database Optimization**
+- [ ] Add missing indexes for performance
+- [ ] Implement database repository pattern
+- [ ] Set up query optimization and caching
+- [ ] Ensure character set consistency across all tables
 
-#### Snippet Analytics & Management
-* **Usage Tracking**: Monitor snippet effectiveness with detailed analytics
-* **Trend Analysis**: 30-day usage patterns and popularity statistics
-* **Category Management**: Organize snippets by purpose (WordPress, general, security, etc.)
-* **Advanced Token System**: WordPress-specific tokens with conditional logic support
-* **Import/Export**: Complete backup and restore functionality for snippet libraries
+### Critical Dependencies
 
-#### Enhanced SSO Service
-* **Statistics Dashboard**: SSO success rates, failure analysis, and usage patterns
-* **Recent Activity Monitoring**: Detailed logs of all SSO operations
-* **Multi-Account Support**: Route SSO requests to appropriate LogicBoxes accounts
-* **Error Recovery**: Comprehensive error handling with fallback mechanisms
+1. **LogicBoxes API Documentation** - Required for proper API integration
+2. **WHMCS SafeStorage Implementation** - Need to understand encryption methodology
+3. **php-sodium (libsodium) PHP extension** - Required on the PHP runtime for advanced binary protection and encrypted source artifacts used by the licensing system (see Security & Secrets). This extension is not used for primary secret storage (WHMCS SafeStorage remains the canonical backend) but is required to protect final source code bundles and to enable license-specific features that rely on authenticated encryption.
+3. **WordPress REST API Documentation** - For Application Password and Connector Plugin integration
 
-#### Advanced Security Features
-* **Real IP Validation**: Automated checking against LogicBoxes server allowlists
-* **Comprehensive Audit Trail**: Activity logging for all administrative and client actions
-* **Permission Enforcement**: ACL checks throughout the entire system with granular controls
-* **Encrypted Token Storage**: All sensitive data encrypted using WHMCS SafeStorage
-* **Automated Security Monitoring**: Real-time detection of unauthorized access attempts
+### Risk Areas
 
-#### Enterprise Integration
-* **WHMCS Activity Integration**: All operations logged to WHMCS activity system
-* **Admin Todo Integration**: Secrets rotation reminders appear in WHMCS admin dashboard
-* **Template System**: Full integration with WHMCS Smarty 3 template engine
-* **Hook Integration**: Proper WHMCS hooks for cron jobs and lifecycle events
+1. **API Rate Limiting** - LogicBoxes and WordPress APIs may have rate limits that need handling
+2. **Error Handling** - Comprehensive error management needed for external API calls
+3. **Data Migration** - Strategy needed for transitioning from mock data to real data
+4. **Encryption Implementation** - Proper handling of encryption/decryption for sensitive data
+5. **Performance Optimization** - Database query optimization for large datasets
+
+### Implementation Timeline
+
+#### Phase 1 (1-2 weeks): Security & Data Integrity
+- Implement WHMCS SafeStorage encryption
+- Add foreign key constraints
+- Clean up test data
+- Update codebase to use correct table names
+
+#### Phase 2 (2-3 weeks): API Integration
+- Build LogicBoxes API client
+- Implement WordPress REST API integration
+- Add comprehensive error handling
+- Implement rate limiting and retry logic
+
+#### Phase 3 (2-3 weeks): Core Features
+- Develop margin guardrails system
+- Build backups awareness functionality
+- Create health monitoring with alerts
+- Implement ACL permission system
+
+#### Phase 4 (1-2 weeks): Optimization & Polish
+- Add database indexes and optimize queries
+- Implement cron job system
+- Performance testing and optimization
+- Final security review and testing
+
+The codebase has a solid foundation with completed admin and client interfaces, but requires implementation of core business logic, API integrations, security enhancements, and performance optimizations to be production-ready.

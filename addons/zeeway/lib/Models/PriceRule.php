@@ -32,13 +32,8 @@ class PriceRule extends AbstractModel
     
     public function calculatePrice($costPrice)
     {
-        // Apply target margin
-        $candidate = $costPrice * (1 + $this->target_margin_pct / 100);
-        
-        // Apply rounding
-        $candidate = $this->applyRounding($candidate);
-        
-        // Apply floor and ceiling
+        $pricingService = new \ZeeWay\Services\PricingService();
+        return $pricingService->calculatePrice($costPrice, $this);
         if ($this->floor_price && $candidate < $this->floor_price) {
             $candidate = $this->floor_price;
         }

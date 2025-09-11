@@ -3,61 +3,174 @@
 namespace ZeeWay\Models;
 
 use WHMCS\Database\Capsule;
+use ZeeWay\Models\Secret;
+use ZeeWay\Models\PriceRule;
+use ZeeWay\Models\HealthCheck;
+use ZeeWay\Compat\WhmcsCompat;
+use DateTime;
 use Exception;
 
-class Account extends \WHMCS\Model\AbstractModel
+class Account extends AbstractModel
 {
-    protected $table = 'mod_zw_lb_accounts';
+    protected static $table = 'mod_zw_lb_accounts';
     
     protected $fillable = [
         'label',
         'reseller_id',
         'api_key_secret_id',
-        'egress_ip',
-        'last_ip_check_at',
-        'is_default'
+        'is_default',
+        'status',
+        'egress_ip'
     ];
     
-    protected $dates = [
-        'last_ip_check_at',
-        'created_at',
-        'updated_at'
-    ];
-    
-    public function secret()
+    public static function findOrFail($id)
     {
-        return $this->belongsTo('ZeeWay\Models\Secret', 'api_key_secret_id');
+        $model = static::find($id);
+        if (!$model) {
+            throw new Exception('Account not found');
+        }
+        return $model;
     }
     
-    public function priceRules()
+    /**
+     * Save changes to database
+     */
+    public function save()
     {
-        return $this->hasMany('ZeeWay\Models\PriceRule', 'account_id');
+        // Only use fillable attributes for insert/update
+        $data = [];
+        foreach ($this->fillable as $field) {
+            if (isset($this->attributes[$field])) {
+                $data[$field] = $this->attributes[$field];
+            }
+        }
+        $table = static::$table;
+        if (isset($this->attributes['id'])) {
+            $data['updated_at'] = (new DateTime())->format('Y-m-d H:i:s');
+            return Capsule::table($table)
+                ->where('id', $this->attributes['id'])
+                ->update($data);
+        } else {
+            if (!isset($this->attributes['created_at'])) {
+                $data['created_at'] = (new DateTime())->format('Y-m-d H:i:s');
+            } else {
+                $data['created_at'] = $this->attributes['created_at'];
+            }
+            $data['updated_at'] = (new DateTime())->format('Y-m-d H:i:s');
+            return Capsule::table($table)->insert($data);
+        }
     }
     
-    public function healthChecks()
+    /**
+     * Get all active accounts
+     */
+    public static function fetchAll()
     {
-        return $this->hasMany('ZeeWay\Models\HealthCheck', 'account_id');
+        $records = Capsule::table(static::$table)
+            ->where('status', '!=', 'deleted')
+            ->get();
+        return array_map(function($record) {
+            return (object)(array)$record;
+        }, (array)$records);
     }
     
+    /**
+     * Get account status
+     */
+    public function getStatusAttribute()
+    {
+        if (!isset($this->data['api_key_secret_id'])) {
+            return 'unconfigured';
+        }
+        if (isset($this->data['last_ip_check_at'])) {
+            $lastCheck = DateTime::createFromFormat('Y-m-d H:i:s', $this->data['last_ip_check_at']);
+            $dayOld = (new DateTime())->modify('-1 day');
+            if ($lastCheck < $dayOld) {
+                return 'stale';
+            }
+        }
+        return 'active';
+    }
+    
+    /**
+     * Get the default account
+     */
     public static function getDefault()
     {
-        return static::where('is_default', 1)->first();
+        $record = Capsule::table(static::$table)
+            ->where('is_default', 1)
+            ->first();
+        return $record ? new static((array)$record) : null;
     }
     
+    /**
+     * Set this account as the default
+     */
     public function setAsDefault()
     {
-        // Remove default from all others
-        static::where('is_default', 1)->update(['is_default' => 0]);
-        
-        // Set this as default
-        $this->is_default = 1;
-        $this->save();
+        Capsule::connection()->transaction(function() {
+            // Remove default from all others
+            Capsule::table(static::$table)
+                ->where('is_default', 1)
+                ->update(['is_default' => 0]);
+            // Set this as default
+            $this->attributes['is_default'] = 1;
+            $this->save();
+        });
+        return $this;
+    }
+    
+    /**
+     * Get related secret record
+     */
+    public function getSecret()
+    {
+        if (!isset($this->attributes['api_key_secret_id'])) {
+            return null;
+        }
+        $record = Capsule::table('mod_zw_secrets')
+            ->where('id', $this->attributes['api_key_secret_id'])
+            ->first();
+        return $record ? new Secret((array)$record) : null;
+    }
+    
+    /**
+     * Get related price rules
+     */
+    public function getPriceRules()
+    {
+        if (!isset($this->attributes['id'])) {
+            return [];
+        }
+        $records = Capsule::table('mod_zw_lb_price_rules')
+            ->where('account_id', $this->attributes['id'])
+            ->get();
+        return array_map(function($record) {
+            return new PriceRule((array)$record);
+        }, (array)$records);
+    }
+    
+    /**
+     * Get related health checks
+     */
+    public function getHealthChecks()
+    {
+        if (!isset($this->attributes['id'])) {
+            return [];
+        }
+        $records = Capsule::table('mod_zw_lb_health_checks')
+            ->where('account_id', $this->attributes['id'])
+            ->get();
+        return array_map(function($record) {
+            return new HealthCheck((array)$record);
+        }, (array)$records);
     }
     
     public function getApiKey()
     {
-        if ($this->secret) {
-            return $this->secret->getDecryptedValue();
+        $secret = $this->getSecret();
+        if ($secret) {
+            return $secret->getDecryptedValue();
         }
         return null;
     }
@@ -89,7 +202,7 @@ class Account extends \WHMCS\Model\AbstractModel
             
             return $this->egress_ip;
         } catch (Exception $e) {
-            logActivity('ZeeWay IP Check Failed: ' . $e->getMessage());
+            \logActivity('ZeeWay IP Check Failed: ' . $e->getMessage());
             return false;
         }
     }

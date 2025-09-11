@@ -197,6 +197,7 @@
 {literal}
 var serviceId = {/literal}{$service->id}{literal};
 var currentDiagnosticRunId = null;
+{literal}
 var diagnosticSteps = [
     { name: 'service_info', label: 'Service Information', progress: 10 },
     { name: 'dns_check', label: 'DNS Resolution', progress: 25 },
@@ -205,8 +206,9 @@ var diagnosticSteps = [
     { name: 'quota_check', label: 'Resource Quotas', progress: 70 },
     { name: 'expiry_check', label: 'Service Expiry', progress: 85 },
     { name: 'backup_check', label: 'Backup Status', progress: 100 }
-];
+];{/literal}
 
+{literal}
 function runDiagnostics() {
     $('#diagnostic-progress').show();
     $('#diagnostic-results').hide();
@@ -219,7 +221,7 @@ function runDiagnostics() {
             $('#progress-message').text('Checking ' + step.label + '...');
             progressIndex++;
         }
-    }, 800);
+    }, 800);{/literal}
     
     $.ajax({
         url: 'clientarea.php?action=productdetails&id=' + serviceId + '&modop=custom&a=zeeway&action=run_diagnostics',

@@ -5,28 +5,19 @@
     <!-- Navigation Breadcrumb -->
     <nav aria-label="breadcrumb" style="margin-bottom: 20px;">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item">
-                <a href="addonmodules.php?module=zeeway&action=dashboard">
-                    <i class="fa fa-dashboard"></i> Zee-Way Dashboard
-                </a>
-            </li>
-            <li class="breadcrumb-item active" aria-current="page">
-                <i class="fa fa-cog"></i> Settings
-            </li>
+            <li class="breadcrumb-item"><a href="addonmodules.php?module=zeeway&action=dashboard"><i class="fa fa-dashboard"></i> Zee-Way Dashboard</a></li>
+            <li class="breadcrumb-item active" aria-current="page"><i class="fa fa-cog"></i> Settings</li>
         </ol>
     </nav>
 
     <div class="row">
         <div class="col-md-12">
-            <h3>Zee-Way Settings</h3>
-            
             {if $smarty.session.zeeway_success}
                 <div class="alert alert-success alert-dismissible">
                     <button type="button" class="close" data-dismiss="alert">&times;</button>
                     {$smarty.session.zeeway_success}
                 </div>
             {/if}
-            
             {if $smarty.session.zeeway_error}
                 <div class="alert alert-danger alert-dismissible">
                     <button type="button" class="close" data-dismiss="alert">&times;</button>
@@ -35,188 +26,156 @@
             {/if}
         </div>
     </div>
-    
+
     <div class="row">
-        <div class="col-md-8">
-            <form method="post" action="">
+        <div class="col-lg-8 col-md-7">
+            <form method="post" action="addonmodules.php?module=zeeway&action=settings" class="zeeway-settings-form">
                 <div class="panel panel-default">
                     <div class="panel-heading">
-                        <h4>Feature Configuration</h4>
-                    </div>
-                    <div class="panel-body">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label class="control-label">
-                                        <input type="checkbox" name="enable_margin_guardrails" value="yes" 
-                                               {if $settings.enable_margin_guardrails == 'yes'}checked{/if}>
-                                        Enable Margin Guardrails
-                                    </label>
-                                    <p class="help-block">Enable automatic pricing adjustments based on margin rules</p>
-                                </div>
-                                
-                                <div class="form-group">
-                                    <label class="control-label">
-                                        <input type="checkbox" name="enable_health_monitoring" value="yes"
-                                               {if $settings.enable_health_monitoring == 'yes'}checked{/if}>
-                                        Enable Health Monitoring
-                                    </label>
-                                    <p class="help-block">Enable SLA/health pings with alerts</p>
-                                </div>
-                                
-                                <div class="form-group">
-                                    <label class="control-label">
-                                        <input type="checkbox" name="enable_backup_awareness" value="yes"
-                                               {if $settings.enable_backup_awareness == 'yes'}checked{/if}>
-                                        Enable Backup Awareness
-                                    </label>
-                                    <p class="help-block">Enable backup status monitoring and cross-sell</p>
-                                </div>
-                            </div>
-                            
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label class="control-label">
-                                        <input type="checkbox" name="enable_client_diagnostics" value="yes"
-                                               {if $settings.enable_client_diagnostics == 'yes'}checked{/if}>
-                                        Enable Client Self-Diagnostics
-                                    </label>
-                                    <p class="help-block">Allow clients to run diagnostic checks</p>
-                                </div>
-                                
-                                <div class="form-group">
-                                    <label class="control-label">
-                                        <input type="checkbox" name="enable_smart_snippets" value="yes"
-                                               {if $settings.enable_smart_snippets == 'yes'}checked{/if}>
-                                        Enable Smart Snippets
-                                    </label>
-                                    <p class="help-block">Enable ticket reply snippets with tokens</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="panel panel-default">
-                    <div class="panel-heading">
-                        <h4>Alert & Monitoring Settings</h4>
+                        <h4>Configuration</h4>
                     </div>
                     <div class="panel-body">
                         <div class="form-group">
-                            <label>Alert Webhook URL</label>
-                            <input type="url" name="webhook_url" class="form-control" 
-                                   value="{$settings.webhook_url|default:''}" 
-                                   placeholder="https://hooks.slack.com/services/YOUR/WEBHOOK/URL">
-                            <p class="help-block">Optional webhook URL for health alerts</p>
+                            <label for="enable_margin_guardrails">
+                                <input type="checkbox" name="enable_margin_guardrails" id="enable_margin_guardrails" value="yes" {if $settings.enable_margin_guardrails eq 'yes'}checked{/if}>
+                                <strong>Margin Guardrails</strong>
+                                <span class="text-muted">&mdash; Prevents pricing errors by enforcing minimum/maximum margins.</span>
+                            </label>
                         </div>
-                        
-                        <div class="row">
-                            <div class="col-md-4">
-                                <div class="form-group">
-                                    <label>Health Check Interval (minutes)</label>
-                                    <select name="health_check_interval" class="form-control">
-                                        <option value="15" {if $settings.health_check_interval == '15'}selected{/if}>15 minutes</option>
-                                        <option value="30" {if $settings.health_check_interval == '30'}selected{/if}>30 minutes</option>
-                                        <option value="60" {if $settings.health_check_interval == '60' || !$settings.health_check_interval}selected{/if}>60 minutes</option>
-                                        <option value="120" {if $settings.health_check_interval == '120'}selected{/if}>120 minutes</option>
-                                    </select>
-                                    <p class="help-block">How often to run health checks</p>
-                                </div>
-                            </div>
-                            
-                            <div class="col-md-4">
-                                <div class="form-group">
-                                    <label>Price Sync Schedule</label>
-                                    <select name="price_sync_schedule" class="form-control">
-                                        <option value="daily" {if $settings.price_sync_schedule == 'daily' || !$settings.price_sync_schedule}selected{/if}>Daily</option>
-                                        <option value="weekly" {if $settings.price_sync_schedule == 'weekly'}selected{/if}>Weekly</option>
-                                        <option value="manual" {if $settings.price_sync_schedule == 'manual'}selected{/if}>Manual</option>
-                                    </select>
-                                    <p class="help-block">When to sync prices from LogicBoxes</p>
-                                </div>
-                            </div>
-                            
-                            <div class="col-md-4">
-                                <div class="form-group">
-                                    <label>Backup Check Frequency</label>
-                                    <select name="backup_check_frequency" class="form-control">
-                                        <option value="daily" {if $settings.backup_check_frequency == 'daily'}selected{/if}>Daily</option>
-                                        <option value="weekly" {if $settings.backup_check_frequency == 'weekly' || !$settings.backup_check_frequency}selected{/if}>Weekly</option>
-                                        <option value="monthly" {if $settings.backup_check_frequency == 'monthly'}selected{/if}>Monthly</option>
-                                    </select>
-                                    <p class="help-block">How often to check backup status</p>
-                                </div>
-                            </div>
+                        <div class="form-group">
+                            <label for="enable_health_monitoring">
+                                <input type="checkbox" name="enable_health_monitoring" id="enable_health_monitoring" value="yes" {if $settings.enable_health_monitoring eq 'yes'}checked{/if}>
+                                <strong>Health Monitoring</strong>
+                                <span class="text-muted">&mdash; Monitors system health and alerts for issues.</span>
+                            </label>
                         </div>
-                    </div>
-                </div>
-                
-                <div class="panel panel-default">
-                    <div class="panel-heading">
-                        <h4>Client Area Settings</h4>
-                    </div>
-                    <div class="panel-body">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label class="control-label">
-                                        <input type="checkbox" name="show_backup_crosssell" value="yes"
-                                               {if $settings.show_backup_crosssell == 'yes'}checked{/if}>
-                                        Show Backup Cross-sell
-                                    </label>
-                                    <p class="help-block">Show backup upsell to clients without backup services</p>
-                                </div>
-                                
-                                <div class="form-group">
-                                    <label class="control-label">
-                                        <input type="checkbox" name="show_diagnostic_widget" value="yes"
-                                               {if $settings.show_diagnostic_widget == 'yes'}checked{/if}>
-                                        Show Diagnostic Widget
-                                    </label>
-                                    <p class="help-block">Display diagnostic tools in client area</p>
-                                </div>
-                            </div>
-                            
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label class="control-label">
-                                        <input type="checkbox" name="enable_wp_sso_integration" value="yes"
-                                               {if $settings.enable_wp_sso_integration == 'yes'}checked{/if}>
-                                        Enable WordPress SSO
-                                    </label>
-                                    <p class="help-block">Enable single sign-on integration for WordPress panels</p>
-                                </div>
-                            </div>
+                        <div class="form-group">
+                            <label for="enable_backup_awareness">
+                                <input type="checkbox" name="enable_backup_awareness" id="enable_backup_awareness" value="yes" {if $settings.enable_backup_awareness eq 'yes'}checked{/if}>
+                                <strong>Backup Awareness</strong>
+                                <span class="text-muted">&mdash; Tracks backup status and notifies if backups are missing.</span>
+                            </label>
                         </div>
+                        <div class="form-group">
+                            <label for="enable_client_diagnostics">
+                                <input type="checkbox" name="enable_client_diagnostics" id="enable_client_diagnostics" value="yes" {if $settings.enable_client_diagnostics eq 'yes'}checked{/if}>
+                                <strong>Client Diagnostics</strong>
+                                <span class="text-muted">&mdash; Allows clients to run diagnostic checks on their services.</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label for="enable_smart_snippets">
+                                <input type="checkbox" name="enable_smart_snippets" id="enable_smart_snippets" value="yes" {if $settings.enable_smart_snippets eq 'yes'}checked{/if}>
+                                <strong>Smart Snippets</strong>
+                                <span class="text-muted">&mdash; Enables reusable code/content snippets for admins and clients.</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label for="webhook_url"><strong>Webhook URL</strong>
+                                <span class="text-muted">&mdash; Enter a URL to receive system event notifications.</span>
+                            </label>
+                            <input type="text" class="form-control" name="webhook_url" id="webhook_url" value="{$settings.webhook_url}">
+                        </div>
+                        <div class="form-group">
+                            <label for="health_check_interval"><strong>Health Check Interval</strong>
+                                <span class="text-muted">&mdash; How often (in minutes) to run health checks.</span>
+                            </label>
+                            <select class="form-control" name="health_check_interval" id="health_check_interval">
+                                <option value="15" {if $settings.health_check_interval eq '15'}selected{/if}>15</option>
+                                <option value="30" {if $settings.health_check_interval eq '30'}selected{/if}>30</option>
+                                <option value="60" {if $settings.health_check_interval eq '60'}selected{/if}>60</option>
+                                <option value="120" {if $settings.health_check_interval eq '120'}selected{/if}>120</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="price_sync_schedule"><strong>Price Sync Schedule</strong>
+                                <span class="text-muted">&mdash; How often to sync prices from providers.</span>
+                            </label>
+                            <select class="form-control" name="price_sync_schedule" id="price_sync_schedule">
+                                <option value="hourly" {if $settings.price_sync_schedule eq 'hourly'}selected{/if}>Hourly</option>
+                                <option value="daily" {if $settings.price_sync_schedule eq 'daily'}selected{/if}>Daily</option>
+                                <option value="weekly" {if $settings.price_sync_schedule eq 'weekly'}selected{/if}>Weekly</option>
+                                <option value="monthly" {if $settings.price_sync_schedule eq 'monthly'}selected{/if}>Monthly</option>
+                                <option value="manual" {if $settings.price_sync_schedule eq 'manual'}selected{/if}>Manual</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="backup_check_frequency"><strong>Backup Check Frequency</strong>
+                                <span class="text-muted">&mdash; How often to check for backups.</span>
+                            </label>
+                            <select class="form-control" name="backup_check_frequency" id="backup_check_frequency">
+                                <option value="daily" {if $settings.backup_check_frequency eq 'daily'}selected{/if}>Daily</option>
+                                <option value="weekly" {if $settings.backup_check_frequency eq 'weekly'}selected{/if}>Weekly</option>
+                                <option value="monthly" {if $settings.backup_check_frequency eq 'monthly'}selected{/if}>Monthly</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="show_backup_crosssell">
+                                <input type="checkbox" name="show_backup_crosssell" id="show_backup_crosssell" value="yes" {if $settings.show_backup_crosssell eq 'yes'}checked{/if}>
+                                <strong>Show Backup Cross-sell Widget</strong>
+                                <span class="text-muted">&mdash; Display backup offers to clients.</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label for="show_diagnostic_widget">
+                                <input type="checkbox" name="show_diagnostic_widget" id="show_diagnostic_widget" value="yes" {if $settings.show_diagnostic_widget eq 'yes'}checked{/if}>
+                                <strong>Show Diagnostic Widget</strong>
+                                <span class="text-muted">&mdash; Display diagnostics widget in client area.</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label for="enable_wp_sso_integration">
+                                <input type="checkbox" name="enable_wp_sso_integration" id="enable_wp_sso_integration" value="yes" {if $settings.enable_wp_sso_integration eq 'yes'}checked{/if}>
+                                <strong>WP SSO Integration</strong>
+                                <span class="text-muted">&mdash; Enable WordPress Single Sign-On for clients.</span>
+                            </label>
+                        </div>
+                        <button type="submit" class="btn btn-success btn-block">Save Settings</button>
                     </div>
-                </div>
-                
-                <div class="text-right">
-                    <button type="submit" class="btn btn-success btn-lg">
-                        <i class="fa fa-save"></i> Save Settings
-                    </button>
                 </div>
             </form>
         </div>
-        
-        <div class="col-md-4">
+        <div class="col-lg-4 col-md-5">
             <div class="panel panel-info">
                 <div class="panel-heading">
                     <h4>System Status</h4>
                 </div>
                 <div class="panel-body">
-                    <dl>
-                        <dt>Zee-Way Version</dt>
-                        <dd>1.0.0</dd>
-                        
-                        <dt>LogicBoxes Accounts</dt>
+                    <dl class="dl-horizontal">
+                        <dt>Accounts</dt>
                         <dd id="lb-accounts-count">Loading...</dd>
-                        
-                        <dt>Active Price Rules</dt>
+                        <dt>Price Rules</dt>
                         <dd id="price-rules-count">Loading...</dd>
-                        
-                        <dt>Health Checks (24h)</dt>
+                        <dt>Health Checks</dt>
                         <dd id="health-checks-count">Loading...</dd>
+                        <dt>Last Cron Run</dt>
+                        <dd id="last-cron-run">Loading...</dd>
+                    </dl>
+                    <button type="button" class="btn btn-primary btn-sm btn-block" onclick="runSystemCheck()">
+                        <i class="fa fa-refresh"></i> Run System Check
+                    </button>
+                </div>
+            </div>
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    <h4>Quick Actions</h4>
+                </div>
+                <div class="panel-body">
+                    <button type="button" class="btn btn-warning btn-sm btn-block" onclick="clearCaches()">
+                        <i class="fa fa-trash"></i> Clear All Caches
+                    </button>
+                    <button type="button" class="btn btn-info btn-sm btn-block" onclick="regenerateKeys()">
+                        <i class="fa fa-key"></i> Regenerate Security Keys
+                    </button>
+                    <button type="button" class="btn btn-default btn-sm btn-block" onclick="exportSettings()">
+                        <i class="fa fa-download"></i> Export Settings
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+    <!-- Only one set of settings panels and fields should remain here. Remove duplicates and placeholders. -->
                         
                         <dt>Last Cron Run</dt>
                         <dd id="last-cron-run">Loading...</dd>

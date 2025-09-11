@@ -20,25 +20,29 @@
         <div class="col-md-12">
             <h3>Secrets Vault</h3>
             
-            {if $smarty.session.zeeway_success}
+            {* Display success message if set *}
+            {if $smarty.session.zeeway_success|default:''}
                 <div class="alert alert-success alert-dismissible">
                     <button type="button" class="close" data-dismiss="alert">&times;</button>
-                    {$smarty.session.zeeway_success}
+                    {$smarty.session.zeeway_success|escape}
                 </div>
             {/if}
             
-            {if $smarty.session.zeeway_error}
+            {* Display error message if set *}
+            {if $smarty.session.zeeway_error|default:''}
                 <div class="alert alert-danger alert-dismissible">
                     <button type="button" class="close" data-dismiss="alert">&times;</button>
-                    {$smarty.session.zeeway_error}
+                    {$smarty.session.zeeway_error|escape}
                 </div>
             {/if}
             
-            {if $secretsNeedingRotation|@count > 0}
+            {* Display secrets rotation warning if needed *}
+            {assign var="rotationCount" value=$secretsNeedingRotation|@count|default:0}
+            {if $rotationCount > 0}
                 <div class="alert alert-warning">
                     <i class="fa fa-exclamation-triangle"></i> 
-                    <strong>{$secretsNeedingRotation|@count} secret(s) need rotation!</strong>
-                    <a href="#rotation-reminders">View details</a>
+                    <strong>{$rotationCount} secret{if $rotationCount != 1}s{/if} need{if $rotationCount == 1}s{/if} rotation!</strong>
+                    <a href="#rotation-reminders" class="alert-link">View details</a>
                 </div>
             {/if}
         </div>
@@ -57,7 +61,9 @@
                     <div class="clearfix"></div>
                 </div>
                 <div class="panel-body">
-                    {if $secrets|@count > 0}
+                    {* Display secrets table if secrets exist *}
+                    {assign var="hasSecrets" value=$secrets|@count > 0}
+                    {if $hasSecrets}
                         <div class="table-responsive">
                             <table class="table table-striped">
                                 <thead>
@@ -72,27 +78,37 @@
                                     </tr>
                                 </thead>
                                 <tbody>
+                                    {* Iterate through secrets with security measures *}
                                     {foreach $secrets as $secret}
-                                        <tr {if $secret->needsRotation()}class="warning"{/if}>
-                                            <td><strong>{$secret->name}</strong></td>
+                                        {assign var="needsRotation" value=$secret->needsRotation()}
+                                        {assign var="secretId" value=$secret->id|intval}
+                                        <tr {if $needsRotation}class="warning"{/if}>
+                                            <td><strong>{$secret->name|escape}</strong></td>
                                             <td>
-                                                <span class="secret-masked" id="secret-{$secret->id}">
-                                                    {$secret->getMaskedValue(4)}
+                                                {* Use data attributes instead of IDs for better security *}
+                                                <span class="secret-masked" data-secret-id="{$secretId}">
+                                                    {$secret->getMaskedValue(4)|escape}
                                                 </span>
-                                                <button type="button" class="btn btn-xs btn-link" onclick="revealSecret({$secret->id})">
+                                                <button type="button" 
+                                                        class="btn btn-xs btn-link" 
+                                                        data-secret-id="{$secretId}"
+                                                        data-action="reveal">
                                                     <i class="fa fa-eye"></i> Reveal
                                                 </button>
                                             </td>
                                             <td>
                                                 {if $secret->last_rotated_at}
-                                                    {$secret->last_rotated_at->format('Y-m-d H:i:s')}
+                                                    <time datetime="{$secret->last_rotated_at|escape}">
+                                                        {$secret->last_rotated_at|escape}
+                                                    </time>
                                                 {else}
                                                     <span class="text-danger">Never</span>
                                                 {/if}
                                             </td>
-                                            <td>{$secret->rotation_days} days</td>
+                                            <td>{$secret->rotation_days|intval} days</td>
                                             <td>
-                                                {assign var="daysUntil" value=$secret->getDaysUntilRotation()}
+                                                {* Calculate and display rotation status *}
+                                                {assign var="daysUntil" value=$secret->getDaysUntilRotation()|intval}
                                                 {if $daysUntil < 0}
                                                     <span class="text-danger">Overdue by {$daysUntil|abs} days</span>
                                                 {elseif $daysUntil <= 7}
@@ -102,7 +118,7 @@
                                                 {/if}
                                             </td>
                                             <td>
-                                                <span class="badge">{$secret->accounts()->count()} accounts</span>
+                                                <span class="badge">{$secret->accounts()|@count} accounts</span>
                                                 <button type="button" class="btn btn-xs btn-link" onclick="viewUsage({$secret->id})">
                                                     <i class="fa fa-list"></i> Details
                                                 </button>
@@ -451,6 +467,7 @@ function exportSecrets() {
     window.open('addonmodules.php?module=zeeway&action=ajax&method=export_secrets', '_blank');
 }
 
+{literal}
 function viewAuditLog() {
     window.open('configgeneral.php?action=activitylog&description=Zee-Way+Secret', '_blank');
 }
@@ -477,6 +494,7 @@ function copySecretToClipboard() {
 
 function showLoading(message) {
     if (!$('#loading-overlay').length) {
+{/literal}
         $('body').append('<div id="loading-overlay" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; display: flex; align-items: center; justify-content: center;"><div style="background: white; padding: 20px; border-radius: 5px;"><i class="fa fa-spinner fa-spin"></i> ' + message + '</div></div>');
     }
 }

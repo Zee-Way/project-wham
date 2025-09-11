@@ -2,6 +2,8 @@
 
 namespace ZeeWay\Api;
 
+use ZeeWay\Api\Exception\LogicBoxesException;
+
 class LogicBoxes
 {
     private $apiKey;
@@ -72,27 +74,28 @@ class LogicBoxes
         $startTime = microtime(true);
         
         try {
-            $response = $this->makeRequest('resellers/details.json', [
-                'reseller-id' => $this->resellerId
-            ]);
+            $response = $this->makeRequest('resellers/details.json');
             
             $latency = (microtime(true) - $startTime) * 1000;
             
-            if (isset($response['resellerstatus']) && $response['resellerstatus'] === 'Active') {
+            if (isset($response['status']) && $response['status'] === 'SUCCESS') {
                 return [
                     'success' => true,
                     'latency_ms' => round($latency),
-                    'message' => 'Connection successful for '.$response['company'].' (Reseller #'.$response['resellerid'].')'
-                ];
-            } else {
-                return [
-                    'success' => false,
-                    'latency_ms' => round($latency),
-                    //'message' => $response['message'] ?? 'Unknown error'
-                    'message' => json_encode($response)
+                    'message' => sprintf(
+                        'Connection successful for %s (Reseller #%s)', 
+                        $response['resellerdetails']['company'] ?? 'Unknown',
+                        $response['resellerdetails']['resellerid'] ?? $this->resellerId
+                    )
                 ];
             }
-        } catch (Exception $e) {
+            
+            return [
+                'success' => false,
+                'latency_ms' => round($latency),
+                'message' => $response['message'] ?? 'Invalid response from LogicBoxes API'
+            ];
+        } catch (\Exception $e) {
             $latency = (microtime(true) - $startTime) * 1000;
             return [
                 'success' => false,
@@ -196,46 +199,80 @@ class LogicBoxes
         $url = $this->baseUrl . $endpoint;
         
         // Add authentication parameters
-        $params['auth-userid'] = $this->resellerId;
-        $params['api-key'] = $this->apiKey;
-        $params['auth-password'] = $this->apiKey; // LB uses same key for both
+        $params = array_merge([
+            'auth-userid' => $this->resellerId,
+            'api-key' => $this->apiKey
+        ], $params);
         
         $curl = curl_init();
         
+        // Build URL for both GET and POST requests
+        $fullUrl = $url . '?' . http_build_query($params);
+        
         $curlOptions = [
-            CURLOPT_URL => $method === 'GET' ? $url . '?' . http_build_query($params) : $url,
+            CURLOPT_URL => $fullUrl,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => $this->timeout,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_USERAGENT => 'ZeeWay WHMCS Addon/1.0'
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_USERAGENT => 'ZeeWay-WHMCS/' . (defined('ZEEWAY_VERSION') ? ZEEWAY_VERSION : '1.0'),
+            CURLOPT_HTTPHEADER => [
+                'Accept: application/json',
+                'Connection: close'
+            ]
         ];
         
         if ($method === 'POST') {
             $curlOptions[CURLOPT_POST] = true;
-            $curlOptions[CURLOPT_POSTFIELDS] = http_build_query($params);
         }
         
         curl_setopt_array($curl, $curlOptions);
         
+        $startTime = microtime(true);
         $response = curl_exec($curl);
+        $endTime = microtime(true);
+        
         $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         $error = curl_error($curl);
+        $curlInfo = curl_getinfo($curl);
         
         curl_close($curl);
         
+        // Log API request (if logging is enabled)
+        if (function_exists('logActivity')) {
+            logActivity(sprintf(
+                'LogicBoxes API Request: [%s] %s (%.2fms, HTTP %d)',
+                $method,
+                $endpoint,
+                ($endTime - $startTime) * 1000,
+                $httpCode
+            ));
+        }
+        
         if ($error) {
-            throw new \Exception('cURL Error: ' . $error);
+            throw LogicBoxesException::fromCurlError($error, $endpoint);
         }
         
         if ($httpCode >= 400) {
-            throw new \Exception('HTTP Error: ' . $httpCode);
+            throw LogicBoxesException::fromHttpError($httpCode, $response, $endpoint);
         }
         
         $data = json_decode($response, true);
         
         if (json_last_error() !== JSON_ERROR_NONE) {
-            throw new \Exception('Invalid JSON response: ' . json_last_error_msg());
+            throw new LogicBoxesException(
+                sprintf('Invalid JSON response: %s', json_last_error_msg()),
+                0,
+                'JSON_ERROR',
+                substr($response, 0, 100),
+                $endpoint
+            );
+        }
+        
+        // Check for API-level errors
+        if (isset($data['status']) && $data['status'] === 'ERROR') {
+            throw LogicBoxesException::fromApiResponse($data, $endpoint, $httpCode);
         }
         
         return $data;

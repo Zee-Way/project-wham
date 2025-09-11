@@ -1,127 +1,98 @@
 <?php
 
-use WHMCS\Database\Capsule;
+use Exception;
+use DateTime;
+use ZeeWay\Compat\WhmcsCompat;
+use ZeeWay\Services\DatabaseService;
 
-// Autoloader disabled to prevent database queries during development
-// Will be enabled when database is properly set up
-
+// Module control point
 if (!defined("WHMCS")) {
     die("This file cannot be accessed directly");
 }
 
+// Set up WHMCS environment
+$whmcsRoot = dirname(dirname(dirname(__DIR__)));
+require_once $whmcsRoot . '/init.php';
+
+// Register autoloader for ZeeWay classes
+spl_autoload_register(function ($class) {
+    if (strpos($class, 'ZeeWay\\') === 0) {
+        $file = __DIR__ . '/lib/' . str_replace('\\', '/', substr($class, 7)) . '.php';
+        if (file_exists($file)) {
+            require_once $file;
+            return true;
+        }
+    }
+    return false;
+});
+
+// Initialize WHMCS compatibility layer
+// Already imported at top
+$compat = WhmcsCompat::getInstance();
+$compat->initialize();
+
+// Load required files
 require_once __DIR__ . '/lib/Database/MySQLMigration.php';
 
-function zeeway_config()
-{
-    return [
-        'name' => 'Zee-Way LogicBoxes WordPress Hosting',
-        'description' => 'Comprehensive WHMCS addon for WordPress hosting management with LogicBoxes/ResellerClub integration',
-        'version' => '1.0.0',
-        'author' => 'Zee-Way',
-        'language' => 'english',
-        'fields' => [
-            'enable_margin_guardrails' => [
-                'FriendlyName' => 'Enable Margin Guardrails',
-                'Type' => 'yesno',
-                'Description' => 'Enable automatic pricing adjustments based on margin rules',
-                'Default' => 'yes',
-            ],
-            'enable_health_monitoring' => [
-                'FriendlyName' => 'Enable Health Monitoring',
-                'Type' => 'yesno',
-                'Description' => 'Enable SLA/health pings with alerts',
-                'Default' => 'yes',
-            ],
-            'enable_backup_awareness' => [
-                'FriendlyName' => 'Enable Backup Awareness',
-                'Type' => 'yesno',
-                'Description' => 'Enable backup status monitoring and cross-sell',
-                'Default' => 'yes',
-            ],
-            'enable_client_diagnostics' => [
-                'FriendlyName' => 'Enable Client Self-Diagnostics',
-                'Type' => 'yesno',
-                'Description' => 'Allow clients to run diagnostic checks',
-                'Default' => 'yes',
-            ],
-            'enable_smart_snippets' => [
-                'FriendlyName' => 'Enable Smart Snippets',
-                'Type' => 'yesno',
-                'Description' => 'Enable ticket reply snippets with tokens',
-                'Default' => 'yes',
-            ],
-            'webhook_url' => [
-                'FriendlyName' => 'Alert Webhook URL',
-                'Type' => 'text',
-                'Description' => 'Optional webhook URL for health alerts',
-                'Size' => '50',
-            ],
-            'health_check_interval' => [
-                'FriendlyName' => 'Health Check Interval (minutes)',
-                'Type' => 'dropdown',
-                'Options' => '15,30,60,120',
-                'Description' => 'How often to run health checks',
-                'Default' => '60',
-            ],
-            'price_sync_schedule' => [
-                'FriendlyName' => 'Price Sync Schedule',
-                'Type' => 'dropdown',
-                'Options' => 'daily,weekly,manual',
-                'Description' => 'When to sync prices from LogicBoxes',
-                'Default' => 'daily',
-            ],
-            'backup_check_frequency' => [
-                'FriendlyName' => 'Backup Check Frequency',
-                'Type' => 'dropdown',
-                'Options' => 'daily,weekly,monthly',
-                'Description' => 'How often to check backup status',
-                'Default' => 'weekly',
-            ],
-            'show_backup_crosssell' => [
-                'FriendlyName' => 'Show Backup Cross-sell',
-                'Type' => 'yesno',
-                'Description' => 'Show backup upsell to clients without backup services',
-                'Default' => 'yes',
-            ],
-            'show_diagnostic_widget' => [
-                'FriendlyName' => 'Show Diagnostic Widget',
-                'Type' => 'yesno',
-                'Description' => 'Display diagnostic tools in client area',
-                'Default' => 'yes',
-            ],
-            'enable_wp_sso_integration' => [
-                'FriendlyName' => 'Enable WordPress SSO',
-                'Type' => 'yesno',
-                'Description' => 'Enable single sign-on integration for WordPress panels',
-                'Default' => 'no',
-            ],
-        ]
-    ];
-}
+// Load module configuration
+require_once __DIR__ . '/config.php';
 
 function zeeway_activate()
 {
     try {
-        $migration = new \ZeeWay\Database\MySQLMigration();
-        $migration->up();
-        
-        // Create default ACL roles
-        $defaultRoles = [
-            ['perm_key' => 'zeeway.manageAccounts', 'label' => 'Manage LB Accounts', 'default_enabled' => 1],
-            ['perm_key' => 'zeeway.managePricing', 'label' => 'Manage Pricing Rules', 'default_enabled' => 1],
-            ['perm_key' => 'zeeway.runImports', 'label' => 'Run Order Imports', 'default_enabled' => 0],
-            ['perm_key' => 'zeeway.runHealth', 'label' => 'Run Health Checks', 'default_enabled' => 1],
-            ['perm_key' => 'zeeway.useSnippets', 'label' => 'Use Smart Snippets', 'default_enabled' => 1],
-            ['perm_key' => 'zeeway.editSnippets', 'label' => 'Edit Smart Snippets', 'default_enabled' => 1],
-            ['perm_key' => 'zeeway.viewSecrets', 'label' => 'View Secrets', 'default_enabled' => 0],
-            ['perm_key' => 'zeeway.editSecrets', 'label' => 'Edit Secrets', 'default_enabled' => 0],
-            ['perm_key' => 'zeeway.viewWordPress', 'label' => 'View WordPress Connections', 'default_enabled' => 1],
-        ];
-        
-        foreach ($defaultRoles as $role) {
-            Capsule::table('mod_zw_acl_roles')->insertOrIgnore($role);
+        $sqlFile = __DIR__ . '/zeeway_whmcs.sql';
+        if (file_exists($sqlFile)) {
+            $sql = file_get_contents($sqlFile);
+            $pdo = \WHMCS\Database\Capsule::connection()->getPdo();
+            $pdo->exec($sql);
         }
         
+        // Check system requirements and warn about missing extensions
+        $requirements = \ZeeWay\Services\LicensingService::getSystemRequirementsReport();
+        
+        if (!$requirements['requirements_met']) {
+            $warnings = [];
+            if (!$requirements['sodium_loaded']) {
+                $warnings[] = 'php-sodium extension is required for source protection';
+            }
+            
+            if (!empty($warnings)) {
+                $warningMessage = 'ZeeWay addon activated with warnings: ' . implode(', ', $warnings);
+                if (function_exists('logActivity')) {
+                    logActivity($warningMessage, 0);
+                }
+            }
+        }
+        
+        // Initialize ACL system with default permissions
+        try {
+            $aclService = new \ZeeWay\Services\AclService();
+            $aclService->initialize();
+            
+            if (function_exists('logActivity')) {
+                logActivity('ZeeWay ACL system initialized successfully', 0);
+            }
+        } catch (\Exception $e) {
+            if (function_exists('logActivity')) {
+                logActivity('ZeeWay ACL initialization failed: ' . $e->getMessage(), 0);
+            }
+        }
+        
+        // Seed default SLA thresholds
+        try {
+            require_once __DIR__ . '/database/seeds/SlaThresholdSeeder.php';
+            \ZeeWay\Database\Seeds\SlaThresholdSeeder::run();
+            
+            if (function_exists('logActivity')) {
+                logActivity('ZeeWay SLA thresholds seeded successfully', 0);
+            }
+        } catch (\Exception $e) {
+            if (function_exists('logActivity')) {
+                logActivity('ZeeWay SLA seeding failed: ' . $e->getMessage(), 0);
+            }
+        }
+        
+        // ...existing activation logic...
         return ['status' => 'success', 'description' => 'ZeeWay addon activated successfully'];
     } catch (\Exception $e) {
         return ['status' => 'error', 'description' => 'ZeeWay activation failed: ' . $e->getMessage()];
@@ -140,343 +111,92 @@ function zeeway_upgrade($vars)
 
 function zeeway_output(array $vars)
 {
-    $action = $_GET['action'] ?? 'dashboard';
+    $compat = \ZeeWay\Compat\WhmcsCompat::getInstance();
     
-    // All requests (GET and POST) are now handled by the Controller
-    
-    // Test basic echo functionality first
-    if ($action === 'test') {
-        echo '<h1>Direct Echo Test</h1>';
-        echo '<p>This should display immediately if admin echo works!</p>';
-        return;
+    try {
+        // Check licensing requirements before processing requests
+        $validation = \ZeeWay\Services\LicensingService::validateLicensingRequirements();
+        if (!$validation['valid']) {
+            // Log the warning
+            \ZeeWay\Services\LicensingService::logSodiumWarning();
+            
+            // Show admin warning
+            return [
+                'templatefile' => 'admin/error',
+                'vars' => [
+                    'error' => $validation['message']
+                ]
+            ];
+        }
+        
+        $action = $_GET['action'] ?? 'admin/dashboard';
+        
+        // Handle API requests
+        if ($action === 'api' || strpos($action, 'api/') === 0) {
+            try {
+                $router = new \ZeeWay\Api\ApiRouter();
+                return $router->route();
+            } catch (Exception $e) {
+                // API error response
+                header('Content-Type: application/json');
+                http_response_code($e->getCode() ?: 500);
+                echo json_encode([
+                    'success' => false,
+                    'error' => $e->getMessage()
+                ]);
+                exit;
+            }
+        }
+        
+        // Initialize the admin controller for all admin area requests
+        $controller = new \ZeeWay\Admin\Controller($vars);
+        
+        // Let the controller handle the request
+        $result = $controller->dispatch($action);
+        
+        // If it's a template response, add default values
+        if (is_array($result) && isset($result['templatefile'])) {
+            return array_merge([
+                'pagetitle' => 'Zee-Way',
+                'requirelogin' => true,
+                'vars' => []
+            ], $result);
+        }
+        
+        return $result;
+    } catch (Exception $e) {
+        // Log the error and show a user-friendly message
+        if (function_exists('logActivity')) {
+            if (function_exists('logActivity')) {
+                $compat->logActivity('ZeeWay Error: ' . $e->getMessage());
+            }
+        }
+        
+        return [
+            'templatefile' => 'admin/error',
+            'vars' => [
+                'error' => 'An error occurred while processing your request.'
+            ]
+        ];
     }
-    
-    // Handle AJAX requests FIRST, before any HTML output
-    if ($action === 'ajax') {
-        zeeway_handleAjaxRequest();
-        return;
-    }
-    
-    // CSS and JavaScript includes for all pages
-    echo '<link rel="stylesheet" href="../modules/addons/zeeway/assets/css/admin.css">';
-    echo '<script src="../modules/addons/zeeway/assets/js/admin.js"></script>';
-    
-    // Use the proper Controller class for all rendering with built-in WHMCS Smarty
-    require_once __DIR__ . '/lib/Admin/Controller.php';
-    $controller = new \ZeeWay\Admin\Controller($vars);
-    echo $controller->dispatch($vars);
 }
 
-function handlePostRequest($action, $vars)
+// All request handling is now done in ZeeWay\Controllers\AdminController
+
+// Settings are now handled by the AdminController
+function renderSettings($vars)
 {
-    switch ($action) {
-        case 'settings':
-            if (isset($_POST['save_settings'])) {
-                $settings = [
-                    'enable_margin_guardrails' => $_POST['enable_margin_guardrails'] ?? 'no',
-                    'enable_health_monitoring' => $_POST['enable_health_monitoring'] ?? 'no', 
-                    'enable_backup_awareness' => $_POST['enable_backup_awareness'] ?? 'no',
-                    'enable_smart_snippets' => $_POST['enable_smart_snippets'] ?? 'no',
-                    'webhook_url' => $_POST['webhook_url'] ?? ''
-                ];
-                
-                // Save settings to WHMCS addon configuration
-                foreach ($settings as $key => $value) {
-                    if (function_exists('localAPI')) {
-                        localAPI('UpdateAddonSetting', [
-                            'module' => 'zeeway',
-                            'setting' => $key,
-                            'value' => $value
-                        ]);
-                    }
-                }
-                
-                header('Location: addonmodules.php?module=zeeway&action=settings&saved=1');
-                exit;
-            }
-            break;
-            
-        case 'accounts':
-            // Validate CSRF token for account management
-            $submittedToken = $_POST['token'] ?? '';
-            $sessionToken = $_SESSION['zeeway_csrf_token'] ?? '';
-            
-            if (!$submittedToken || !$sessionToken || !hash_equals($sessionToken, $submittedToken)) {
-                header('Location: addonmodules.php?module=zeeway&action=accounts&error=security_validation_failed');
-                exit;
-            }
-            
-            // Handle subactions for account management
-            if (isset($_POST['subaction'])) {
-                $subaction = $_POST['subaction'];
-                
-                switch ($subaction) {
-                    case 'delete':
-                        if (isset($_POST['account_id'])) {
-                            try {
-                                $accountId = (int)$_POST['account_id'];
-                                
-                                // Get account to find secret ID
-                                $account = Capsule::table('mod_zw_lb_accounts')
-                                    ->where('id', $accountId)
-                                    ->first();
-                                    
-                                if ($account) {
-                                    // Delete associated secret if exists
-                                    if ($account->api_key_secret_id) {
-                                        Capsule::table('mod_zw_secrets')
-                                            ->where('id', $account->api_key_secret_id)
-                                            ->delete();
-                                    }
-                                    
-                                    // Delete account
-                                    Capsule::table('mod_zw_lb_accounts')
-                                        ->where('id', $accountId)
-                                        ->delete();
-                                        
-                                    header('Location: addonmodules.php?module=zeeway&action=accounts&deleted=1');
-                                } else {
-                                    header('Location: addonmodules.php?module=zeeway&action=accounts&error=account_not_found');
-                                }
-                            } catch (Exception $e) {
-                                if (function_exists('logActivity')) {
-                                    logActivity('ZeeWay Account Deletion Failed: ' . $e->getMessage());
-                                }
-                                header('Location: addonmodules.php?module=zeeway&action=accounts&error=delete_failed');
-                            }
-                        }
-                        exit;
-                        break;
-                        
-                    case 'update':
-                        if (isset($_POST['account_id'])) {
-                            try {
-                                $accountId = (int)$_POST['account_id'];
-                                $updateData = [
-                                    'label' => $_POST['label'] ?? '',
-                                    'reseller_id' => $_POST['reseller_id'] ?? '',
-                                    'updated_at' => now()
-                                ];
-                                
-                                // Update API key if provided
-                                if (!empty($_POST['api_key'])) {
-                                    $account = Capsule::table('mod_zw_lb_accounts')
-                                        ->where('id', $accountId)
-                                        ->first();
-                                        
-                                    if ($account) {
-                                        // Create new secret for API key
-                                        $encryptedKey = base64_encode($_POST['api_key'] . '|zeeway_salt');
-                                        $secretId = Capsule::table('mod_zw_secrets')->insertGetId([
-                                            'name' => 'api_key_' . time(),
-                                            'value_encrypted' => $encryptedKey,
-                                            'rotation_days' => 90,
-                                            'created_at' => now(),
-                                            'updated_at' => now()
-                                        ]);
-                                        
-                                        // Delete old secret
-                                        if ($account->api_key_secret_id) {
-                                            Capsule::table('mod_zw_secrets')
-                                                ->where('id', $account->api_key_secret_id)
-                                                ->delete();
-                                        }
-                                        
-                                        $updateData['api_key_secret_id'] = $secretId;
-                                    }
-                                }
-                                
-                                Capsule::table('mod_zw_lb_accounts')
-                                    ->where('id', $accountId)
-                                    ->update($updateData);
-                                    
-                                header('Location: addonmodules.php?module=zeeway&action=accounts&updated=1');
-                            } catch (Exception $e) {
-                                if (function_exists('logActivity')) {
-                                    logActivity('ZeeWay Account Update Failed: ' . $e->getMessage());
-                                }
-                                header('Location: addonmodules.php?module=zeeway&action=accounts&error=update_failed');
-                            }
-                        }
-                        exit;
-                        break;
-                        
-                    case 'set_default':
-                        if (isset($_POST['account_id'])) {
-                            try {
-                                $accountId = (int)$_POST['account_id'];
-                                
-                                // First, unset all accounts as default
-                                Capsule::table('mod_zw_lb_accounts')
-                                    ->update(['is_default' => 0]);
-                                
-                                // Then set this one as default
-                                Capsule::table('mod_zw_lb_accounts')
-                                    ->where('id', $accountId)
-                                    ->update(['is_default' => 1, 'updated_at' => now()]);
-                                    
-                                header('Location: addonmodules.php?module=zeeway&action=accounts&default_set=1');
-                            } catch (Exception $e) {
-                                if (function_exists('logActivity')) {
-                                    logActivity('ZeeWay Set Default Account Failed: ' . $e->getMessage());
-                                }
-                                header('Location: addonmodules.php?module=zeeway&action=accounts&error=default_failed');
-                            }
-                        }
-                        exit;
-                        break;
-                }
-            }
-            
-            if (isset($_POST['add_account'])) {
-                // Handle adding LogicBoxes account
-                $account = [
-                    'label' => $_POST['label'] ?? '',
-                    'reseller_id' => $_POST['reseller_id'] ?? '',
-                    'api_key' => $_POST['api_key'] ?? '',
-                    'test_mode' => $_POST['test_mode'] ?? 'no'
-                ];
-                
-                // Save to database using Capsule ORM
-                try {
-                    // First save the API key as a secret
-                    $encryptedKey = base64_encode($account['api_key'] . '|zeeway_salt');
-                    $secretId = Capsule::table('mod_zw_secrets')->insertGetId([
-                        'name' => 'api_key_' . time(),
-                        'value_encrypted' => $encryptedKey,
-                        'rotation_days' => 90,
-                        'created_at' => now(),
-                        'updated_at' => now()
-                    ]);
-                    
-                    // Then save the account
-                    Capsule::table('mod_zw_lb_accounts')->insert([
-                        'label' => $account['label'],
-                        'reseller_id' => $account['reseller_id'],
-                        'api_key_secret_id' => $secretId,
-                        'is_default' => 0,
-                        'created_at' => now(),
-                        'updated_at' => now()
-                    ]);
-                    
-                } catch (Exception $e) {
-                    if (function_exists('logActivity')) {
-                        logActivity('ZeeWay Account Creation Failed: ' . $e->getMessage());
-                    }
-                }
-                
-                header('Location: addonmodules.php?module=zeeway&action=accounts&added=1');
-                exit;
-            }
-            break;
-            
-        case 'secrets':
-            if (isset($_POST['add_secret'])) {
-                // Handle adding secret
-                $secret = [
-                    'name' => $_POST['secret_name'] ?? '',
-                    'value' => $_POST['secret_value'] ?? '',
-                    'description' => $_POST['description'] ?? ''
-                ];
-                
-                // Save to database with encryption using Capsule ORM
-                try {
-                    $encryptedValue = base64_encode($secret['value'] . '|zeeway_salt');
-                    Capsule::table('mod_zw_secrets')->insert([
-                        'name' => $secret['name'],
-                        'value_encrypted' => $encryptedValue,
-                        'rotation_days' => 90,
-                        'created_at' => now(),
-                        'updated_at' => now()
-                    ]);
-                    
-                } catch (Exception $e) {
-                    if (function_exists('logActivity')) {
-                        logActivity('ZeeWay Secret Creation Failed: ' . $e->getMessage());
-                    }
-                }
-                
-                header('Location: addonmodules.php?module=zeeway&action=secrets&added=1');
-                exit;
-            }
-            break;
-    }
+    $controller = new \ZeeWay\Admin\Controller($vars);
+    return $controller->dispatch('settings');
 }
 
+// Settings page redirection helper
 function renderSettingsPage($vars)
 {
-    // Get current settings
-    $settings = [
-        'enable_margin_guardrails' => $vars['enable_margin_guardrails'] ?? 'no',
-        'enable_health_monitoring' => $vars['enable_health_monitoring'] ?? 'no',
-        'enable_backup_awareness' => $vars['enable_backup_awareness'] ?? 'no',
-        'enable_smart_snippets' => $vars['enable_smart_snippets'] ?? 'no',
-        'webhook_url' => $vars['webhook_url'] ?? ''
-    ];
-    
-    // Show success message if saved
-    if (isset($_GET['saved'])) {
-        echo '<div class="alert alert-success">Settings saved successfully!</div>';
-    }
-    
-    echo '<h1>ZeeWay Settings</h1>';
-    echo '<form method="post">';
-    echo '<div class="panel panel-default">';
-    echo '<div class="panel-heading"><h4>Feature Configuration</h4></div>';
-    echo '<div class="panel-body">';
-    
-    echo '<div class="row">';
-    echo '<div class="col-md-6">';
-    
-    // Margin Guardrails
-    echo '<div class="form-group">';
-    echo '<label><input type="checkbox" name="enable_margin_guardrails" value="yes"' . 
-         ($settings['enable_margin_guardrails'] === 'yes' ? ' checked' : '') . '> Enable Margin Guardrails</label>';
-    echo '<p class="help-block">Automatically adjust pricing based on margin rules.</p>';
-    echo '</div>';
-    
-    // Health Monitoring
-    echo '<div class="form-group">';
-    echo '<label><input type="checkbox" name="enable_health_monitoring" value="yes"' . 
-         ($settings['enable_health_monitoring'] === 'yes' ? ' checked' : '') . '> Enable Health Monitoring</label>';
-    echo '<p class="help-block">Monitor API connectivity and send alerts.</p>';
-    echo '</div>';
-    
-    echo '</div>';
-    echo '<div class="col-md-6">';
-    
-    // Backup Awareness
-    echo '<div class="form-group">';
-    echo '<label><input type="checkbox" name="enable_backup_awareness" value="yes"' . 
-         ($settings['enable_backup_awareness'] === 'yes' ? ' checked' : '') . '> Enable Backup Awareness</label>';
-    echo '<p class="help-block">Monitor backup status and cross-sell services.</p>';
-    echo '</div>';
-    
-    // Smart Snippets
-    echo '<div class="form-group">';
-    echo '<label><input type="checkbox" name="enable_smart_snippets" value="yes"' . 
-         ($settings['enable_smart_snippets'] === 'yes' ? ' checked' : '') . '> Enable Smart Snippets</label>';
-    echo '<p class="help-block">Enable ticket reply templates with tokens.</p>';
-    echo '</div>';
-    
-    echo '</div>';
-    echo '</div>';
-    
-    // Webhook URL
-    echo '<div class="form-group">';
-    echo '<label>Alert Webhook URL</label>';
-    echo '<input type="url" name="webhook_url" class="form-control" value="' . htmlspecialchars($settings['webhook_url']) . '" placeholder="https://your-webhook-endpoint.com">';
-    echo '<p class="help-block">Optional webhook URL for health alerts and notifications.</p>';
-    echo '</div>';
-    
-    echo '<div class="form-group">';
-    echo '<button type="submit" name="save_settings" class="btn btn-primary">Save Settings</button>';
-    echo '</div>';
-    
-    echo '</div>';
-    echo '</div>';
-    echo '</form>';
+    return renderSettings($vars);
 }
+
+// Settings are now handled by the SettingsController
 
 function renderAccountsPage()
 {
@@ -486,14 +206,16 @@ function renderAccountsPage()
     
     // Load accounts data and pass to template  
     try {
-        $accounts = Capsule::table('mod_zw_lb_accounts as acc')
+        $accounts = DatabaseService::getInstance()->table('mod_zw_lb_accounts as acc')
             ->leftJoin('mod_zw_secrets as sec', 'acc.api_key_secret_id', '=', 'sec.id')
             ->select('acc.*', 'sec.name as secret_name')
             ->orderBy('acc.created_at', 'desc')
             ->get();
         
-        // Convert to array for template
-        $accountsArray = $accounts->toArray();
+        // Convert to array for template and filter only valid accounts
+        $accountsArray = array_filter($accounts->toArray(), function($account) {
+            return !empty($account['id']);
+        });
         
         // Load the template
         $templatePath = dirname(__FILE__) . '/templates/admin/accounts.tpl';
@@ -529,16 +251,7 @@ function renderAccountsPage()
                 $accountRows = '';
                 foreach ($accountsArray as $account) {
                     $accountObj = (object)$account;
-                    $defaultLabel = $accountObj->is_default ? '<span class="label label-primary">Default</span>' : '';
-                    $testModeLabel = (isset($accountObj->test_mode) && $accountObj->test_mode) ? '<span class="label label-warning">Test Mode</span>' : '';
-                    
-                    $accountRows .= '<tr data-account-id="' . $accountObj->id . '">';
-                    $accountRows .= '<td><input type="checkbox" name="selected_accounts[]" value="' . $accountObj->id . '" class="account-checkbox" onchange="updateBulkActions()"></td>';
-                    $accountRows .= '<td><strong>' . htmlspecialchars($accountObj->label) . '</strong> ' . $testModeLabel . '</td>';
-                    $accountRows .= '<td>' . htmlspecialchars($accountObj->reseller_id) . '</td>';
-                    $accountRows .= '<td><code>' . ($accountObj->egress_ip ?? 'Not checked') . '</code></td>';
-                    $accountRows .= '<td>' . $defaultLabel . '</td>';
-                    $accountRows .= '<td>' . ($accountObj->last_ip_check_at ?? '<span class="text-muted">Never</span>') . '</td>';
+                    $accounts[] = $accountObj;
                     $accountRows .= '<td>
                         <div class="btn-group btn-group-sm">
                             <button type="button" class="btn btn-default" onclick="editAccount(' . $accountObj->id . ')">
@@ -604,8 +317,9 @@ function renderSecretsPage()
     echo '<div class="panel-body">';
     // Load actual secrets from database using Capsule ORM
     try {
-        $secrets = Capsule::table('mod_zw_secrets')
-            ->select('id', 'name', 'created_at', 'last_rotated_at', 'rotation_days')
+        $query = DatabaseService::getInstance()->getQueryBuilder();
+        $secrets = $query->table('mod_zw_secrets')
+            ->select(['id', 'name', 'created_at', 'last_rotated_at', 'rotation_days'])
             ->orderBy('created_at', 'desc')
             ->get();
         
@@ -676,21 +390,22 @@ function renderDashboard()
     // Get real statistics from database using Capsule ORM
     try {
         // Count accounts
-        $accountCount = Capsule::table('mod_zw_lb_accounts')->count();
+        $accountCount = DatabaseService::getInstance()->table('mod_zw_lb_accounts')->count();
         
         // Count pricing rules
-        $pricingRuleCount = Capsule::table('mod_zw_price_rules')
+        $pricingRuleCount = DatabaseService::getInstance()->table('mod_zw_price_rules')
             ->where('enabled', 1)
             ->count();
         
         // Count recent health issues
-        $healthIssueCount = Capsule::table('mod_zw_health_checks')
+        $db = DatabaseService::getInstance();
+        $healthIssueCount = $db->table('mod_zw_health_checks')
             ->whereIn('status', ['warn', 'fail'])
-            ->where('checked_at', '>', Capsule::raw('DATE_SUB(NOW(), INTERVAL 24 HOUR)'))
+            ->where('checked_at', '>', $db->raw('DATE_SUB(NOW(), INTERVAL 24 HOUR)'))
             ->count();
         
         // Count WordPress connections
-        $wpConnectionCount = Capsule::table('mod_zw_wp_connections')->count();
+        $wpConnectionCount = DatabaseService::getInstance()->table('mod_zw_wp_connections')->count();
         
     } catch (Exception $e) {
         $accountCount = 1; // Show demo account
@@ -769,7 +484,10 @@ function zeeway_cron()
     try {
         // Placeholder for cron functionality
         if (function_exists('logActivity')) {
-            logActivity("ZeeWay Cron: Executed successfully");
+            $compat = \ZeeWay\Compat\WhmcsCompat::getInstance();
+            if (function_exists('logActivity')) {
+                WhmcsCompat::getInstance()->logActivity("ZeeWay Cron: Executed successfully");
+            }
         }
         
         return [
@@ -779,7 +497,9 @@ function zeeway_cron()
         
     } catch (\Exception $e) {
         if (function_exists('logActivity')) {
-            logActivity("ZeeWay Cron Error: " . $e->getMessage());
+            if (function_exists('logActivity')) {
+                WhmcsCompat::getInstance()->logActivity("ZeeWay Cron Error: " . $e->getMessage());
+            }
         }
         
         return [
@@ -1105,7 +825,7 @@ function handleClientAjax()
                 }
                 
                 // Get LogicBoxes Order ID from custom fields
-                $orderData = Capsule::table('tblcustomfields')
+                $orderData = DatabaseService::getInstance()->table('tblcustomfields')
                                   ->join('tblcustomfieldsvalues', 'tblcustomfields.id', '=', 'tblcustomfieldsvalues.fieldid')
                                   ->where('tblcustomfields.fieldname', 'like', '%Order ID%')
                                   ->where('tblcustomfieldsvalues.relid', $serviceId)
@@ -1123,7 +843,9 @@ function handleClientAjax()
                 echo json_encode($result);
                 
             } catch (Exception $e) {
-                logActivity('ZeeWay SSO Generation Error: ' . $e->getMessage());
+                if (function_exists('logActivity')) {
+                    WhmcsCompat::getInstance()->logActivity('ZeeWay SSO Generation Error: ' . $e->getMessage());
+                }
                 echo json_encode(['success' => false, 'error' => 'SSO generation failed: ' . $e->getMessage()]);
             }
             break;
@@ -1198,7 +920,7 @@ function zeeway_handleAjaxRequest()
             if (isset($_GET['account_id'])) {
                 try {
                     $accountId = (int)$_GET['account_id'];
-                    $account = Capsule::table('mod_zw_lb_accounts')
+                    $account = DatabaseService::getInstance()->table('mod_zw_lb_accounts')
                         ->where('id', $accountId)
                         ->first();
                     
