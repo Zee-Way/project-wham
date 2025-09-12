@@ -1,0 +1,9 @@
+parameters:
+  level: 7
+  paths:
+    - addons/zeeway
+    - servers/zeewaywordpress
+  autoload_files:
+    - %rootDir%/../../../ide_bootstrap.php
+  checkMissingIterableValueType: false
+  inferPrivatePropertyTypeFromConstructor: true

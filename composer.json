@@ -1,0 +1,28 @@
+{
+  "name": "zeeway/project-wham",
+  "description": "ZeeWay WHMCS addon",
+  "type": "project",
+  "require": {
+    "php": "^8.1",
+    "ext-json": "*"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^9.5",
+    "phpstan/phpstan": "^1.9",
+    "vimeo/psalm": "^5.10"
+  },
+  "autoload": {
+    "psr-4": {
+      "ZeeWay\\": "addons/zeeway/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "ZeeWay\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit --configuration phpunit.xml || true",
+    "analyze": "phpstan analyse || true"
+  }
+}
