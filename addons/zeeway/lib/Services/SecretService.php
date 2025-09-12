@@ -5,6 +5,8 @@ namespace ZeeWay\Services;
 use ZeeWay\Models\Secret;
 use ZeeWay\Models\AclRole;
 
+use ZeeWay\Helpers\PathHelper;
+
 class SecretService
 {
     public function createSecret($name, $value, $rotationDays = 90)
@@ -141,7 +143,7 @@ class SecretService
             $emailData = [
                 'reminder_count' => count($reminders),
                 'reminders' => $reminders,
-                'admin_url' => 'https://' . $_SERVER['HTTP_HOST'] . '/admin/addonmodules.php?module=zeeway&action=secrets'
+                'admin_url' => PathHelper::getAdminUrl('addonmodules.php?module=zeeway&action=secrets')
             ];
             
             // Send using WHMCS email system

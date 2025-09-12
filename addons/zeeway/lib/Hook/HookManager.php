@@ -26,10 +26,6 @@ class HookManager
     /** @var HookManager Singleton instance */
     protected static $instance = null;
 
-class HookManager
-{
-    protected static $instance = null;
-
     public static function getInstance()
     {
         if (self::$instance === null) {

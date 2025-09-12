@@ -19,7 +19,7 @@ if (file_exists(__DIR__ . '/../../addons/zeeway/lib/Api/LogicBoxes.php')) {
 function zeewaywordpress_MetaData()
 {
     return array(
-        'DisplayName' => 'ZeeWay WordPress Hosting',
+        'DisplayName' => 'Zee-Way WordPress Hosting',
         'APIVersion' => '1.1', // Use API Version 1.1
         'RequiresServer' => false, // Set to true if module requires a server to work
         'DefaultNonSSLPort' => '80', // Default Non-SSL Connection Port
@@ -91,7 +91,7 @@ function zeewaywordpress_CreateAccount(array $params)
         // Get LogicBoxes API instance
         $api = getLogicBoxesAPI($params);
         if (!$api) {
-            return 'LogicBoxes API configuration not found. Please configure ZeeWay addon first.';
+            return 'LogicBoxes API configuration not found. Please configure Zee-Way addon first.';
         }
 
         // Prepare WordPress hosting parameters
@@ -122,7 +122,7 @@ function zeewaywordpress_CreateAccount(array $params)
                 initializeBackupTracking($params['serviceid'], $params['domain']);
                 
                 // Log successful creation
-                logActivity('ZeeWay WordPress Hosting: Account created successfully for ' . $params['domain'] . ' (Order ID: ' . $orderID . ')');
+                logActivity('Zee-Way WordPress Hosting: Account created successfully for ' . $params['domain'] . ' (Order ID: ' . $orderID . ')');
                 
                 return 'success';
             } else {
@@ -130,7 +130,7 @@ function zeewaywordpress_CreateAccount(array $params)
             }
         } else {
             $errorMessage = $result['message'] ?? $result['error'] ?? 'Unknown error from LogicBoxes API';
-            logActivity('ZeeWay WordPress Hosting Creation Failed: ' . $errorMessage . ' for domain ' . $params['domain']);
+            logActivity('Zee-Way WordPress Hosting Creation Failed: ' . $errorMessage . ' for domain ' . $params['domain']);
             return 'Failed to create WordPress hosting account: ' . $errorMessage;
         }
 
@@ -159,7 +159,7 @@ function zeewaywordpress_SuspendAccount(array $params)
         $result = $api->suspendWordPressAccount($orderID);
 
         if (isset($result['status']) && $result['status'] === 'Success') {
-            logActivity('ZeeWay WordPress Hosting: Account suspended for ' . $params['domain'] . ' (Order ID: ' . $orderID . ')');
+            logActivity('Zee-Way WordPress Hosting: Account suspended for ' . $params['domain'] . ' (Order ID: ' . $orderID . ')');
             return 'success';
         } else {
             $errorMessage = $result['message'] ?? $result['error'] ?? 'Unknown error';
@@ -167,7 +167,7 @@ function zeewaywordpress_SuspendAccount(array $params)
         }
 
     } catch (Exception $e) {
-        logActivity('ZeeWay WordPress Hosting Suspend Exception: ' . $e->getMessage());
+        logActivity('Zee-Way WordPress Hosting Suspend Exception: ' . $e->getMessage());
         return 'Error suspending account: ' . $e->getMessage();
     }
 }
@@ -191,7 +191,7 @@ function zeewaywordpress_UnsuspendAccount(array $params)
         $result = $api->unsuspendWordPressAccount($orderID);
 
         if (isset($result['status']) && $result['status'] === 'Success') {
-            logActivity('ZeeWay WordPress Hosting: Account unsuspended for ' . $params['domain'] . ' (Order ID: ' . $orderID . ')');
+            logActivity('Zee-Way WordPress Hosting: Account unsuspended for ' . $params['domain'] . ' (Order ID: ' . $orderID . ')');
             return 'success';
         } else {
             $errorMessage = $result['message'] ?? $result['error'] ?? 'Unknown error';
@@ -199,7 +199,7 @@ function zeewaywordpress_UnsuspendAccount(array $params)
         }
 
     } catch (Exception $e) {
-        logActivity('ZeeWay WordPress Hosting Unsuspend Exception: ' . $e->getMessage());
+        logActivity('Zee-Way WordPress Hosting Unsuspend Exception: ' . $e->getMessage());
         return 'Error unsuspending account: ' . $e->getMessage();
     }
 }
@@ -231,7 +231,7 @@ function zeewaywordpress_TerminateAccount(array $params)
             // Clean up backup tracking if ZeeWay addon is available
             cleanupBackupTracking($params['serviceid']);
             
-            logActivity('ZeeWay WordPress Hosting: Account terminated for ' . $params['domain'] . ' (Order ID: ' . $orderID . ')');
+            logActivity('Zee-Way WordPress Hosting: Account terminated for ' . $params['domain'] . ' (Order ID: ' . $orderID . ')');
             return 'success';
         } else {
             $errorMessage = $result['message'] ?? $result['error'] ?? 'Unknown error';
@@ -239,7 +239,7 @@ function zeewaywordpress_TerminateAccount(array $params)
         }
 
     } catch (Exception $e) {
-        logActivity('ZeeWay WordPress Hosting Terminate Exception: ' . $e->getMessage());
+        logActivity('Zee-Way WordPress Hosting Terminate Exception: ' . $e->getMessage());
         return 'Error terminating account: ' . $e->getMessage();
     }
 }
@@ -269,11 +269,11 @@ function zeewaywordpress_ChangePassword(array $params)
         
         saveCustomField($params['serviceid'], 'WordPress Password', $newPassword);
         
-        logActivity('ZeeWay WordPress Hosting: Password updated for ' . $params['domain'] . ' (Order ID: ' . $orderID . ')');
+        logActivity('Zee-Way WordPress Hosting: Password updated for ' . $params['domain'] . ' (Order ID: ' . $orderID . ')');
         return 'success';
 
     } catch (Exception $e) {
-        logActivity('ZeeWay WordPress Hosting Change Password Exception: ' . $e->getMessage());
+        logActivity('Zee-Way WordPress Hosting Change Password Exception: ' . $e->getMessage());
         return 'Error changing password: ' . $e->getMessage();
     }
 }
@@ -299,7 +299,7 @@ function zeewaywordpress_ChangePackage(array $params)
         $result = $api->upgradeWordPressAccount($orderID, $newPlanCode);
 
         if (isset($result['status']) && $result['status'] === 'Success') {
-            logActivity('ZeeWay WordPress Hosting: Package changed for ' . $params['domain'] . ' to ' . $newPlanCode . ' (Order ID: ' . $orderID . ')');
+            logActivity('Zee-Way WordPress Hosting: Package changed for ' . $params['domain'] . ' to ' . $newPlanCode . ' (Order ID: ' . $orderID . ')');
             return 'success';
         } else {
             $errorMessage = $result['message'] ?? $result['error'] ?? 'Unknown error';
@@ -307,7 +307,7 @@ function zeewaywordpress_ChangePackage(array $params)
         }
 
     } catch (Exception $e) {
-        logActivity('ZeeWay WordPress Hosting Change Package Exception: ' . $e->getMessage());
+        logActivity('Zee-Way WordPress Hosting Change Package Exception: ' . $e->getMessage());
         return 'Error changing package: ' . $e->getMessage();
     }
 }
@@ -322,7 +322,7 @@ function zeewaywordpress_TestConnection(array $params)
         if (!$api) {
             return array(
                 'success' => false,
-                'error' => 'LogicBoxes API configuration not found. Please configure ZeeWay addon first.',
+                'error' => 'LogicBoxes API configuration not found. Please configure Zee-Way addon first.',
             );
         }
 
@@ -425,7 +425,7 @@ function zeewaywordpress_ClientArea(array $params)
                 }
             }
         } catch (Exception $e) {
-            logActivity('ZeeWay WordPress Hosting Client Area Error: ' . $e->getMessage());
+            logActivity('Zee-Way WordPress Hosting Client Area Error: ' . $e->getMessage());
         }
     }
     
@@ -545,7 +545,7 @@ function zeewaywordpress_syncAccount(array $params)
                       ->update(['domainstatus' => $whmcsStatus]);
             }
             
-            logActivity('ZeeWay WordPress Hosting: Account synced for ' . $params['domain'] . ' (Order ID: ' . $orderID . ')');
+            logActivity('Zee-Way WordPress Hosting: Account synced for ' . $params['domain'] . ' (Order ID: ' . $orderID . ')');
             return 'Account synchronized successfully';
         } else {
             return 'Failed to sync account: ' . ($accountDetails['message'] ?? 'Unknown error');
@@ -581,7 +581,7 @@ function zeewaywordpress_resetWPPassword(array $params)
 function zeewaywordpress_forceBackupCheck(array $params)
 {
     try {
-        if (class_exists('ZeeWay\Services\BackupService')) {
+        if (class_exists('Zee-Way\Services\BackupService')) {
             $backupService = new \ZeeWay\Services\BackupService();
             $result = $backupService->probeBackupStatus($params['serviceid']);
             
@@ -592,7 +592,7 @@ function zeewaywordpress_forceBackupCheck(array $params)
                 return 'Backup check completed but no results returned';
             }
         } else {
-            return 'ZeeWay addon not available for backup checking';
+            return 'Zee-Way addon not available for backup checking';
         }
 
     } catch (Exception $e) {
@@ -619,7 +619,7 @@ function getLogicBoxesAPI($params)
         
         return new \ZeeWay\Api\LogicBoxes($account->getApiKey(), $account->reseller_id);
     } catch (Exception $e) {
-        logActivity('ZeeWay WordPress Hosting API Error: ' . $e->getMessage());
+        logActivity('Zee-Way WordPress Hosting API Error: ' . $e->getMessage());
         return null;
     }
 }
@@ -739,7 +739,7 @@ function initializeBackupTracking($serviceId, $domain)
             \ZeeWay\Models\BackupStatus::updateStatus($serviceId, $domain, false, 'none', 'Initial setup - backup not configured');
         }
     } catch (Exception $e) {
-        logActivity('ZeeWay WordPress Hosting: Failed to initialize backup tracking: ' . $e->getMessage());
+        logActivity('Zee-Way WordPress Hosting: Failed to initialize backup tracking: ' . $e->getMessage());
     }
 }
 
@@ -750,7 +750,7 @@ function cleanupBackupTracking($serviceId)
             \ZeeWay\Models\BackupStatus::where('service_id', $serviceId)->delete();
         }
     } catch (Exception $e) {
-        logActivity('ZeeWay WordPress Hosting: Failed to cleanup backup tracking: ' . $e->getMessage());
+        logActivity('Zee-Way WordPress Hosting: Failed to cleanup backup tracking: ' . $e->getMessage());
     }
 }
 

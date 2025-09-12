@@ -1,22 +1,19 @@
-# WHMCS Provisioning Module (servers/zeewaywordpress)
+# WHMCS Provisioning Modules (Parent + Sub-modules)
 
 Summary
 
-This project includes two cooperating WHMCS-facing modules:
+Zee‑Way WHAM acts as the parent addon. Each LogicBoxes service is implemented as a service sub-module with the prefix “ZWWAM”. The WordPress Hosting adapter exists at `./servers/zeewaywordpress` and is the first implemented child. Future children will cover Dedicated Servers, Cloud VPS, and Domain Registration.
 
-- `./addons/zeeway` — the primary WHMCS addon that implements the admin & client UI, feature hooks, cron wiring, and calls into provisioning logic.
-- `./servers/zeewaywordpress` — a small provisioning adapter/service used only to perform provider provisioning when a WHMCS plan is purchased. It is invoked by `./addons/zeeway` for CreateAccount and related hooks.
-
-The repository must include the `./servers/zeewaywordpress` provisioning adapter which implements the WHMCS module provisioning hooks and translates WHMCS product purchases into LogicBoxes provisioning API calls. This document describes the contract, error modes, data mappings, and test cases for that adapter.
+This document defines the shared contract for provisioning and the per-service adapter responsibilities.
 
 Why
 
-- Provisioning is the critical path for turning a WHMCS order into a live LogicBoxes WordPress Hosting instance. It needs to be idempotent, auditable, and integrate with the addon’s domain of data (accounts, pricing, health, backups, WP connection).
+- Provisioning is the critical path for turning a WHMCS order into a live LogicBoxes service instance. It needs to be idempotent, auditable, and integrate with the addon’s domain of data (accounts, pricing, health, backups, WP connection where applicable).
 
 Location & deployment
 
-- Implementation: `./servers/zeewaywordpress/` (server-facing provisioning adapter). The WHMCS addon/stubs live in `addons/zeeway/` and call the server adapter during provisioning hooks.
-- Deployment note: both modules are packaged/deployed together for the WordPress/WHMCS environment; however, `./servers/zeewaywordpress` is only responsible for provisioning (CreateAccount, Suspend, Unsuspend, Terminate, ChangePackage, ChangePassword) and should remain focused and minimal. The `./addons/zeeway` code owns admin UI, client area pages, cron scheduling, and higher-level orchestration.
+- Implementation: service adapters live under `./servers/` (e.g., `./servers/zeewaywordpress/`). The WHMCS addon/stubs live in `addons/zeeway/` and call the service adapter during provisioning hooks.
+- Deployment note: parent and children are packaged/deployed together; service adapters focus on provisioning (CreateAccount, Suspend, Unsuspend, Terminate, ChangePackage, ChangePassword). The parent addon owns admin UI, client area pages, cron scheduling, catalog/pricing sync, and orchestration.
 
 This separation keeps the provisioning surface small and testable while the addon handles user-facing features and coordination.
 
@@ -27,7 +24,7 @@ Core responsibilities (contract)
   - Be idempotent: repeated CreateAccount calls for the same order must not create duplicate LogicBoxes resources.
   - Persist provisioning state in `mod_zw_lb_accounts` (or another authoritative table) with external provider id, status, and timestamps.
 
-- Map WHMCS product to LogicBoxes product/package id and pricing rule set. Mapping must be configurable (admin UI / settings file).
+- Map WHMCS product to LogicBoxes service type and plan/package id via the parent’s dynamic catalog. Mapping is selected by admins in Product Module settings; attributes (disk, RAM, bandwidth, etc.) are displayed read‑only.
 
 - Perform synchronous best-effort provisioning where feasible and fall back to queued async provisioning with retries for longer-running operations.
 
@@ -35,7 +32,7 @@ LogicBoxes API interactions
 
 - Authenticate using credentials stored in WHMCS SafeStorage (or module settings) — never store plaintext credentials in code.
 - Use a thin HTTP client wrapper with retry/backoff and idempotency keys where the API supports it.
-- For CreateAccount: call the provider endpoint to create the hosting account, capture provider-generated IDs, and write them to `mod_zw_lb_accounts`.
+- For CreateAccount: call the provider endpoint to create the service, capture provider-generated IDs, and write them to the authoritative service table(s).
 
 Error handling and retries
 
@@ -66,6 +63,7 @@ Monitoring and observability
 Admin UX and edge cases
 
 - Admin can select whether provisioning runs synchronously during order creation (blocking) or is queued (non-blocking). The default should prefer async for reliability.
+- In Product Module settings, the service type (sub-module) and plan are chosen from a dynamic list fetched from the parent catalog. Attributes are shown read‑only. Changes to service configuration are performed directly on LogicBoxes (not in WHMCS).
 - Support partial rollbacks or compensating actions (if provisioning creates a provider resource but WHMCS order is cancelled, optionally call provider delete).
 
 Tests and acceptance criteria
@@ -76,10 +74,10 @@ Tests and acceptance criteria
 
 Files & API surface (suggested)
 
-- `./servers/zeewaywordpress/provisioner.php` - main adapter exposing functions used by addon hooks
+- `./servers/zeewaywordpress/provisioner.php` - WordPress Hosting adapter exposing functions used by parent hooks
 - `./servers/zeewaywordpress/http_client.php` - thin HTTP client with retry/backoff
 - `./servers/zeewaywordpress/reconciler.php` - background job for long-running steps
-- `./addons/zeeway/hooks.php` - call into the server adapter for provisioning hooks
+- `./addons/zeeway/hooks.php` - call into the appropriate service adapter for provisioning hooks
 
 Next steps
 

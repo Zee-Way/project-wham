@@ -9,8 +9,8 @@ if (!function_exists('zeeway_config')) {
     function zeeway_config()
     {
         return [
-            'name' => 'Zee-Way LogicBoxes WordPress Hosting',
-            'description' => 'Comprehensive WHMCS addon for WordPress hosting management with LogicBoxes/ResellerClub integration',
+            'name' => 'Zee-Way Web Host Addon Management',
+            'description' => 'Comprehensive WHMCS addon for LogicBoxes/ResellerClub integration',
             'version' => '1.0.0',
             'author' => 'Zee-Way',
             'language' => 'english',

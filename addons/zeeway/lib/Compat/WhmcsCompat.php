@@ -121,24 +121,32 @@ class WhmcsCompat
             require_once $autoloader;
         }
         
-        // Then load init.php which sets up the environment
+        // Then load init.php which sets up the environment (conditional)
         $initFile = ROOTDIR . '/init.php';
-        if (file_exists($initFile)) {
+        if (!function_exists('getclientsdetails') && file_exists($initFile)) {
             require_once $initFile;
         }
         
-        // Now load core files in the correct order
-        $files = [
-            '/configuration.php',
-            '/includes/functions.php',
-            '/includes/adminfunctions.php',
-            '/includes/dbfunctions.php'
+        // Now load core files in the correct order with conditional loading
+        $conditionalFiles = [
+            'configuration.php' => null, // Always load config if exists
+            'includes/functions.php' => 'logActivity',
+            'includes/adminfunctions.php' => 'getadminpermsarray', 
+            'includes/dbfunctions.php' => 'db_connect'
         ];
         
-        foreach ($files as $file) {
-            $path = ROOTDIR . $file;
+        foreach ($conditionalFiles as $file => $checkFunction) {
+            $path = ROOTDIR . '/' . $file;
             if (file_exists($path)) {
-                require_once $path;
+                // If no check function specified, always include
+                if ($checkFunction === null) {
+                    require_once $path;
+                } else {
+                    // Only include if the function doesn't exist
+                    if (!function_exists($checkFunction)) {
+                        require_once $path;
+                    }
+                }
             }
         }
     }

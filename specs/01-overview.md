@@ -1,26 +1,30 @@
 # Overview
 
-This document defines the technical specification for the Zee-Way WHMCS Addon: WordPress Hosting (LogicBoxes/ResellerClub integration).
+Zee-Way Web Host Addon Management (Zee-Way WHAM) is the parent WHMCS addon that powers multiple LogicBoxes-backed services under a single, white‑label experience.
 
-Goals:
+Initial service: WordPress Hosting (already implemented). Roadmap services: Dedicated Servers, Cloud VPS, and Domain Registration. All services share a common foundation for catalog/plan sync, provisioning, health monitoring, client-area controls, and licensing.
 
-- Full feature parity with the ResellerClub Mods WordPress Hosting module
-- Extend functionality with seven high-value enhancements and an optional WordPress Connection feature
+Guiding principles
 
-High-level features:
+- White-label at all times. Never disclose LogicBoxes brand in client- or admin-facing copy. Use the Company Name from WHMCS General Settings where branding is needed.
+- Parent/child model. Parent addon (Zee-Way WHAM) hosts shared UI and features; each service is a sub-module prefixed with “ZWWAM” (e.g., ZWWAM WordPress Hosting).
+- Admin control. Pull the LogicBoxes product catalog and allow admins to choose which services/plans are sellable in WHMCS.
+- Native client controls. Expose service management actions directly inside WHMCS (no mandatory redirects). SSO may exist as an optional, white‑label convenience.
+- Lifecycle parity. Create/Suspend/Unsuspend/Terminate/Change actions in WHMCS must execute against LogicBoxes.
 
-- Full provisioning for LogicBoxes/ResellerClub WordPress Hosting products
-- Import of existing orders, price synchronization, and multi-account support
-- Client area dashboard with SSO to panel, DNS details, renewals, and upgrade flows
+High-level capabilities (parent):
 
-Enhancements (summary):
+- Service catalog & plan synchronization (multi-service)
+- Dynamic plan selector in WHMCS Product Module settings (read-only attributes displayed)
+- Health dashboard across all services with drill-down by client and service instance
+- Pricing guardrails and cost cache per plan
+- Secrets, ACLs, diagnostics, and backups awareness
+- Per-service IP-based licensing enforcement
 
-1. Margin guardrails with auto-adjust retail prices
-2. Backups awareness with CodeGuard/native backup cross-sell
-3. SLA/health pings with alerts
-4. Self-diagnose button for clients
-5. Smart snippets in ticket replies
-6. Fine-grained admin ACLs
-7. Secrets vaulting with rotation reminders & IP allowlist checks
+WordPress Hosting (current):
 
-Optional: WordPress Connection feature to surface WP metrics directly in WHMCS.
+- Provisioning and lifecycle management
+- Client area dashboard with optional WordPress Connection metrics
+- Import existing orders, price sync, and multi-account support
+
+Roadmap services (spec scaffolding included): Dedicated Servers, Cloud VPS, Domain Registration.

@@ -19,5 +19,8 @@ Tables (summary):
 - `mod_zw_wp_connections` — WordPress connection records
 - `mod_zw_wp_metrics` — WordPress metrics cache
 - `mod_zw_wp_events` — WordPress events and alerts
+- `mod_zw_licenses` — per-service license keys and status
+- `mod_zw_service_catalog` — cached catalog of services/plans and attributes
+- `mod_zw_catalog_accounts` — mapping of catalog entries to LB accounts/availability
 
 For exact column definitions, indexes, and sample rows, see `zeeway_whmcs.sql` in the repo root.

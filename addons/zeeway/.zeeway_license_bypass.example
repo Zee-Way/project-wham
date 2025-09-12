@@ -1,0 +1,19 @@
+2025-09-11
+
+# ZeeWay License Bypass
+# 
+# Instructions:
+# 1. Copy this file to .zeeway_license_bypass (remove .example)
+# 2. Update the date above to today's date (YYYY-MM-DD format)
+# 3. File must be renewed daily for security
+# 4. Bypass usage is logged to WHMCS activity log
+#
+# Security Notes:
+# - This file is ignored by git (.gitignore)
+# - Date must be current for bypass to work
+# - Bypass works in any environment when file contains valid date
+#
+# Usage:
+# When active, all license checks will return true, allowing
+# operation without requiring real Zee-Way licenses.
+# Useful for development, testing, and emergency situations.

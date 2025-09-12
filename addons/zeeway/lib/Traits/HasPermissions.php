@@ -241,7 +241,7 @@ trait HasPermissions
         }
         
         if (function_exists('logActivity')) {
-            logActivity($message, null, $this->getCurrentAdminId());
+            logActivity($message, null, ['admin_id' => $this->getCurrentAdminId()]);
         }
     }
     

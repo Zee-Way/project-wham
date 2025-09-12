@@ -14,7 +14,14 @@ Features (canonical README files):
 - `features/secrets/README.md` — Secrets vaulting and rotation
 - `features/settings/README.md` — Global settings and flags
 - `features/acl/README.md` — Admin ACL keys and roles
+- `features/catalog/README.md` — Service catalog sync and dynamic plan selection
+- `features/licensing/README.md` — IP-based per-service licensing
 
-Third-party integrations are stored under `./specs/integrations` (e.g., `integrations/wp_connection.md`).
+Third-party integrations are stored under `./specs/integrations` (e.g., `integrations/wp_connection.md`). LogicBoxes integration now spans multiple services (WordPress Hosting implemented; Dedicated, VPS, Domains on roadmap).
+
+Placeholders (v1.5 targets):
+
+- Compute (Dedicated/VPS) client/admin actions: reboot, power on/off, console, resize, rescue, reinstall — placeholders in admin UI (“Coming Soon”).
+- Domains management: prefer WHMCS Registrar semantics; native actions via WHMCS UI with white‑label surfaces — placeholders in admin UI (“Coming Soon”).
 
 If you add a new feature folder, add its `README.md` here so it's discoverable.

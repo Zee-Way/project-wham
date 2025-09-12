@@ -1,7 +1,7 @@
 <?php
 
 namespace ZeeWay\Client;
-
+use Exception;
 use ZeeWay\Models\BackupStatus;
 use ZeeWay\Models\DiagnoseRun;
 use ZeeWay\Models\WpConnection;
@@ -92,10 +92,25 @@ class Controller
             
             // Check if service needs backup cross-sell
             if (!$backupStatus || !$backupStatus->has_backup) {
-                $backupService = new BackupService();
-                $widget = $backupService->generateBackupCrossSellWidget($service->id);
-                if ($widget) {
-                    $crossSellOpportunities[$service->id] = $widget;
+                try {
+                    // Only instantiate BackupService if admin functions are available
+                    if (function_exists('getadminpermsarray')) {
+                        $backupService = new BackupService();
+                        $widget = $backupService->generateBackupCrossSellWidget($service->id);
+                        if ($widget) {
+                            $crossSellOpportunities[$service->id] = $widget;
+                        }
+                    } else {
+                        // Fallback for client-only context
+                        $crossSellOpportunities[$service->id] = [
+                            'title' => 'Backup Protection Available',
+                            'content' => 'Protect your website with automated backups.',
+                            'action' => 'contact'
+                        ];
+                    }
+                } catch (Exception $e) {
+                    // Silently fail in client context
+                    error_log('ZeeWay Client Backup Widget Error: ' . $e->getMessage());
                 }
             }
         }
@@ -221,8 +236,24 @@ class Controller
             return $this->renderError('Service not found or access denied');
         }
         
-        $backupService = new BackupService();
-        $widget = $backupService->generateBackupCrossSellWidget($serviceId);
+        try {
+            // Only instantiate BackupService if admin functions are available
+            if (function_exists('getadminpermsarray')) {
+                $backupService = new BackupService();
+                $widget = $backupService->generateBackupCrossSellWidget($serviceId);
+            } else {
+                // Fallback for client-only context
+                $widget = [
+                    'title' => 'Backup Protection Available',
+                    'content' => 'Protect your website with automated backups.',
+                    'action' => 'contact',
+                    'fallback' => true
+                ];
+            }
+        } catch (Exception $e) {
+            error_log('ZeeWay Client Backup CrossSell Error: ' . $e->getMessage());
+            return $this->renderError('Backup service temporarily unavailable');
+        }
         
         if (!$widget) {
             return $this->renderError('Backup protection is already enabled for this service');
@@ -343,14 +374,24 @@ class Controller
         }
         
         try {
-            $backupService = new BackupService();
-            $result = $backupService->probeBackupStatus($serviceId);
-            
-            header('Content-Type: application/json');
-            return json_encode([
-                'success' => true,
-                'status' => $result[$serviceId] ?? ['status' => 'error', 'message' => 'Unknown error']
-            ]);
+            // Only instantiate BackupService if admin functions are available
+            if (function_exists('getadminpermsarray')) {
+                $backupService = new BackupService();
+                $result = $backupService->probeBackupStatus($serviceId);
+                
+                header('Content-Type: application/json');
+                return json_encode([
+                    'success' => true,
+                    'status' => $result[$serviceId] ?? ['status' => 'error', 'message' => 'Unknown error']
+                ]);
+            } else {
+                // Fallback for client-only context
+                header('Content-Type: application/json');
+                return json_encode([
+                    'success' => true,
+                    'status' => ['status' => 'unavailable', 'message' => 'Backup status check temporarily unavailable']
+                ]);
+            }
             
         } catch (Exception $e) {
             http_response_code(500);

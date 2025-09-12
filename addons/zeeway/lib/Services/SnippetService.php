@@ -293,7 +293,7 @@ class SnippetService
             $logMessage .= ', Service ' . $serviceId;
         }
         
-        logActivity($logMessage, $clientId, $adminId);
+        logActivity($logMessage, $clientId, ['admin_id' => $adminId]);
     }
     
     public function getSnippetUsageAnalytics($days = 30)

@@ -1,0 +1,25 @@
+# ZeeWay Addon - Git Ignore Rules
+
+# License bypass file
+.zeeway_license_bypass
+
+# Temporary files
+*.tmp
+*.temp
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Log files
+*.log
+
+# Backup files
+*.bak
+*.backup

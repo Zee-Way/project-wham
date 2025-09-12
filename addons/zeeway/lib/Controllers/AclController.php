@@ -134,7 +134,7 @@ class AclController
             
             if ($success) {
                 if (function_exists('logActivity')) {
-                    logActivity('ZeeWay ACL System Initialized', null, $_SESSION['adminid'] ?? null);
+                    logActivity('ZeeWay ACL System Initialized', null, ['admin_id' => $_SESSION['adminid'] ?? null]);
                 }
                 
                 return $this->jsonResponse([

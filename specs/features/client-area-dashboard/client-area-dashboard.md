@@ -1,6 +1,6 @@
 # Client Area Dashboard
 
-Client-facing dashboard for hosting services with SSO to the control panel, key service details (DNS, renewals), and upgrade flows. When WordPress Connection is enabled, the dashboard surfaces WP health info and connection state.
+Client-facing dashboard for LogicBoxes-backed services with SSO to the control panel, key service details (DNS, renewals), and upgrade flows. When WordPress Connection is enabled, the dashboard surfaces WP health info and connection state. The dashboard is white‑label and never references LogicBoxes.
 
 ## Purpose
 
@@ -9,10 +9,10 @@ Client-facing dashboard for hosting services with SSO to the control panel, key 
 
 ## Scope
 
-* SSO to the hosting control panel for the active service.
+* SSO to the hosting/control panel for the active service (where applicable).
 * Renewal and upgrade CTAs with current renewal date.
 * DNS or service essentials (domain, nameservers) where applicable.
-* Optional WordPress Connection section when enabled.
+* Optional WordPress Connection section when enabled (WordPress Hosting only).
 
 ## WordPress Connection (optional)
 
@@ -24,6 +24,7 @@ Client-facing dashboard for hosting services with SSO to the control panel, key 
 ## Behaviors
 
 * Hide or disable WordPress-related UI when the feature flag is off or the service is non-WP. Only allow adding WordPress sites; implement a check to verify the site is WordPress before connecting.
+* For non-WP services (Dedicated, VPS, Domains), surface service-appropriate actions (e.g., reboot/power for compute; DNS/renewals for domains) directly in WHMCS; no mandatory redirect to provider. For v1, display placeholders with "Coming Soon" for compute and domain actions; target implementation in v1.5.
 * SSO link is context-aware and targets the correct service instance.
 * Health summary reflects the most recent cached data and shows last-checked timestamp.
 * On failed SSO attempts, automatically open a support ticket.

@@ -32,7 +32,7 @@ class SSOService
      */
     private function logActivity($description, $userid = null, $adminid = null) {
         if (function_exists('logActivity')) {
-            logActivity($description, $userid, $adminid);
+            logActivity($description, $userid, ['admin_id' => $adminid]);
         } else {
             // Fallback logging to database
             try {

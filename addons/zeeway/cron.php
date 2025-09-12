@@ -1,4 +1,4 @@
-    <?php declare(strict_types=1);
+<?php declare(strict_types=1);
 /**
  * ZeeWay Module Cron Jobs
  *
@@ -16,7 +16,8 @@ use ZeeWay\Services\{
     HealthMonitor,
     BackupService,
     SecretService,
-    CronService
+    CronService,
+    LicensingService
 };
 use ZeeWay\Models\{
     PriceCache,
@@ -32,10 +33,16 @@ if (!defined('ROOTDIR')) {
     define('ROOTDIR', dirname(dirname(dirname(__DIR__))));
 }
 
-// Required WHMCS files
-require_once ROOTDIR . '/init.php';
-require_once ROOTDIR . '/includes/functions.php';
-require_once ROOTDIR . '/includes/clientfunctions.php';
+// Required WHMCS files - conditional loading to prevent redeclaration
+if (!function_exists('getclientsdetails') && file_exists(ROOTDIR . '/init.php')) {
+    require_once ROOTDIR . '/init.php';
+}
+if (!function_exists('logActivity') && file_exists(ROOTDIR . '/includes/functions.php')) {
+    require_once ROOTDIR . '/includes/functions.php';
+}
+if (!function_exists('encrypt') && file_exists(ROOTDIR . '/includes/clientfunctions.php')) {
+    require_once ROOTDIR . '/includes/clientfunctions.php';
+}
 
 /**
  * Ensure WHMCS functions are available
@@ -111,6 +118,34 @@ function executeZeeWayCron($task = null) {
                 if (isZeeWayConfigEnabled('enable_health_monitoring')) {
                     CronService::probeWordPressConnections();
                     CronService::checkHealthMetrics();
+                }
+                
+                // License validation - critical for system operation
+                try {
+                    $licensingService = new LicensingService();
+                    $results = $licensingService->validatePendingLicenses();
+                    
+                    $successCount = 0;
+                    $failureCount = 0;
+                    $totalValidated = count($results);
+                    
+                    foreach ($results as $result) {
+                        if ($result['result']['success']) {
+                            $successCount++;
+                        } else {
+                            $failureCount++;
+                            logActivity("License validation failed for {$result['service_type']} ({$result['license_code']}): {$result['result']['message']}");
+                        }
+                    }
+                    
+                    if ($totalValidated > 0) {
+                        logActivity("License validation completed: {$successCount} successful, {$failureCount} failed ({$totalValidated} total)");
+                        echo "License validation: {$successCount} successful, {$failureCount} failed\n";
+                    }
+                    
+                } catch (Exception $e) {
+                    logActivity("License validation cron error: " . $e->getMessage());
+                    echo "License validation error: " . $e->getMessage() . "\n";
                 }
                 break;
                 

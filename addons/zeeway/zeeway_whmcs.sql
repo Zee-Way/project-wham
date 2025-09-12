@@ -1,12 +1,3 @@
--- phpMyAdmin SQL Dump
--- version 5.2.1
--- https://www.phpmyadmin.net/
---
--- Host: localhost:3306
--- Generation Time: Sep 03, 2025 at 05:45 PM
--- Server version: 10.6.18-MariaDB
--- PHP Version: 8.1.31
-
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
 SET time_zone = "+00:00";
@@ -16,21 +7,20 @@ SET time_zone = "+00:00";
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
 /*!40101 SET NAMES utf8mb4 */;
 
---
--- Database: `zeeway_whmcs`
---
-
 -- --------------------------------------------------------
 
 --
 -- Table structure for table `mod_zw_acl_roles`
 --
 
-CREATE TABLE `mod_zw_acl_roles` (
+CREATE TABLE IF NOT EXISTS `mod_zw_acl_roles` (
   `id` int(10) UNSIGNED NOT NULL,
   `perm_key` varchar(255) NOT NULL,
   `label` varchar(255) NOT NULL,
+  `category` varchar(100) NOT NULL,
+  `description` text,
   `default_enabled` tinyint(4) NOT NULL DEFAULT 0,
+  `requires_super_admin` tinyint(4) NOT NULL DEFAULT 0,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL
 ) ENGINE=MyISAM DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
@@ -39,16 +29,70 @@ CREATE TABLE `mod_zw_acl_roles` (
 -- Dumping data for table `mod_zw_acl_roles`
 --
 
-INSERT INTO `mod_zw_acl_roles` (`id`, `perm_key`, `label`, `default_enabled`, `created_at`, `updated_at`) VALUES
-(1, 'zeeway.manageAccounts', 'Manage LB Accounts', 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
-(2, 'zeeway.managePricing', 'Manage Pricing Rules', 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
-(3, 'zeeway.runImports', 'Run Order Imports', 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
-(4, 'zeeway.runHealth', 'Run Health Checks', 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
-(5, 'zeeway.viewSecrets', 'View Secrets', 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
-(6, 'zeeway.useSnippets', 'Use Smart Snippets', 1, NULL, NULL),
-(7, 'zeeway.editSnippets', 'Edit Smart Snippets', 1, NULL, NULL),
-(8, 'zeeway.editSecrets', 'Edit Secrets', 0, NULL, NULL),
-(9, 'zeeway.viewWordPress', 'View WordPress Connections', 1, NULL, NULL);
+INSERT INTO `mod_zw_acl_roles` (`id`, `perm_key`, `label`, `category`, `description`, `default_enabled`, `requires_super_admin`, `created_at`, `updated_at`) VALUES
+(1, 'zw.settings.view', 'View Settings', 'settings', 'View ZeeWay module settings', 1, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(2, 'zw.settings.manage', 'Manage Settings', 'settings', 'Modify ZeeWay module settings', 0, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(3, 'zw.diagnostics.view', 'View Diagnostics', 'diagnostics', 'View system diagnostics and health checks', 1, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(4, 'zw.diagnostics.run', 'Run Diagnostics', 'diagnostics', 'Execute diagnostic tests and health checks', 0, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(5, 'zw.backups.view', 'View Backups', 'backups', 'View backup status and reports', 1, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(6, 'zw.backups.manage', 'Manage Backups', 'backups', 'Create, restore, and manage backups', 0, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(7, 'zw.snippets.view', 'View Smart Snippets', 'snippets', 'View available smart snippets', 1, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(8, 'zw.snippets.use', 'Use Smart Snippets', 'snippets', 'Use smart snippets in communications', 1, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(9, 'zw.snippets.manage', 'Manage Smart Snippets', 'snippets', 'Create and edit smart snippets', 0, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(10, 'zw.secrets.view', 'View Secrets', 'secrets', 'View encrypted secrets (masked)', 0, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(11, 'zw.secrets.manage', 'Manage Secrets', 'secrets', 'Create, edit, and rotate secrets', 0, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(12, 'zw.wp.view', 'View WordPress Connections', 'wordpress', 'View WordPress site connections', 1, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(13, 'zw.wp.manage', 'Manage WordPress Connections', 'wordpress', 'Create and manage WordPress connections', 0, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(14, 'zw.sso.access', 'Access SSO', 'sso', 'Generate SSO tokens for panel access', 1, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(15, 'zw.health.view', 'View Health Checks', 'health', 'View health monitoring and SLA reports', 1, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(16, 'zw.health.manage', 'Manage Health Checks', 'health', 'Configure health monitoring and SLA thresholds', 0, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(17, 'zw.accounts.view', 'View LB Accounts', 'accounts', 'View LogicBoxes account configurations', 1, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(18, 'zw.accounts.manage', 'Manage LB Accounts', 'accounts', 'Create and manage LogicBoxes accounts', 0, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(19, 'zw.pricing.view', 'View Pricing Rules', 'pricing', 'View pricing rules and margin settings', 1, 0, '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(20, 'zw.pricing.manage', 'Manage Pricing Rules', 'pricing', 'Create and manage pricing rules', 0, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `mod_zw_acl_permissions`
+--
+
+CREATE TABLE IF NOT EXISTS `mod_zw_acl_permissions` (
+  `id` int(10) UNSIGNED NOT NULL,
+  `admin_id` int(11) DEFAULT NULL,
+  `role_id` int(11) DEFAULT NULL,
+  `perm_key` varchar(255) NOT NULL,
+  `granted` tinyint(4) NOT NULL DEFAULT 1,
+  `granted_by` int(11) DEFAULT NULL,
+  `granted_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL
+) ENGINE=MyISAM DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+--
+-- Insert default permission grants for super admin (admin_id = 1)
+--
+
+INSERT IGNORE INTO `mod_zw_acl_permissions` 
+(`admin_id`, `perm_key`, `granted`, `granted_by`, `granted_at`, `created_at`, `updated_at`) 
+VALUES 
+(1, 'zw.settings.view', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.settings.manage', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.diagnostics.view', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.diagnostics.run', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.health.view', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.health.manage', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.accounts.view', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.accounts.manage', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.pricing.view', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.pricing.manage', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.wp.view', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.wp.manage', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.sso.access', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.backups.view', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.backups.manage', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.snippets.view', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03'),
+(1, 'zw.snippets.manage', 1, 1, '2025-09-03 02:29:03', '2025-09-03 02:29:03', '2025-09-03 02:29:03');
 
 -- --------------------------------------------------------
 
@@ -56,7 +100,7 @@ INSERT INTO `mod_zw_acl_roles` (`id`, `perm_key`, `label`, `default_enabled`, `c
 -- Table structure for table `mod_zw_backups_status`
 --
 
-CREATE TABLE `mod_zw_backups_status` (
+CREATE TABLE IF NOT EXISTS `mod_zw_backups_status` (
   `id` int(10) UNSIGNED NOT NULL,
   `service_id` int(11) NOT NULL,
   `domain` varchar(255) NOT NULL,
@@ -75,7 +119,7 @@ CREATE TABLE `mod_zw_backups_status` (
 -- Table structure for table `mod_zw_diagnose_runs`
 --
 
-CREATE TABLE `mod_zw_diagnose_runs` (
+CREATE TABLE IF NOT EXISTS `mod_zw_diagnose_runs` (
   `id` int(10) UNSIGNED NOT NULL,
   `service_id` int(11) NOT NULL,
   `client_id` int(11) NOT NULL,
@@ -90,7 +134,7 @@ CREATE TABLE `mod_zw_diagnose_runs` (
 -- Table structure for table `mod_zw_health_checks`
 --
 
-CREATE TABLE `mod_zw_health_checks` (
+CREATE TABLE IF NOT EXISTS `mod_zw_health_checks` (
   `id` int(10) UNSIGNED NOT NULL,
   `check_type` enum('lb_api','panel_sso') NOT NULL,
   `account_id` int(10) UNSIGNED NOT NULL,
@@ -106,7 +150,7 @@ CREATE TABLE `mod_zw_health_checks` (
 -- Table structure for table `mod_zw_lb_accounts`
 --
 
-CREATE TABLE `mod_zw_lb_accounts` (
+CREATE TABLE IF NOT EXISTS `mod_zw_lb_accounts` (
   `id` int(10) UNSIGNED NOT NULL,
   `label` varchar(255) NOT NULL,
   `reseller_id` varchar(255) NOT NULL,
@@ -133,7 +177,7 @@ INSERT INTO `mod_zw_lb_accounts` (`id`, `label`, `reseller_id`, `api_key_secret_
 -- Table structure for table `mod_zw_price_audit`
 --
 
-CREATE TABLE `mod_zw_price_audit` (
+CREATE TABLE IF NOT EXISTS `mod_zw_price_audit` (
   `id` int(10) UNSIGNED NOT NULL,
   `whmcs_product_id` int(11) NOT NULL,
   `old_price` decimal(10,2) NOT NULL,
@@ -150,7 +194,7 @@ CREATE TABLE `mod_zw_price_audit` (
 -- Table structure for table `mod_zw_price_cache`
 --
 
-CREATE TABLE `mod_zw_price_cache` (
+CREATE TABLE IF NOT EXISTS `mod_zw_price_cache` (
   `id` int(10) UNSIGNED NOT NULL,
   `account_id` int(10) UNSIGNED NOT NULL,
   `plan_code` varchar(255) NOT NULL,
@@ -166,7 +210,7 @@ CREATE TABLE `mod_zw_price_cache` (
 -- Table structure for table `mod_zw_price_rules`
 --
 
-CREATE TABLE `mod_zw_price_rules` (
+CREATE TABLE IF NOT EXISTS `mod_zw_price_rules` (
   `id` int(10) UNSIGNED NOT NULL,
   `account_id` int(10) UNSIGNED NOT NULL,
   `product_group` varchar(255) NOT NULL,
@@ -187,7 +231,7 @@ CREATE TABLE `mod_zw_price_rules` (
 -- Table structure for table `mod_zw_secrets`
 --
 
-CREATE TABLE `mod_zw_secrets` (
+CREATE TABLE IF NOT EXISTS `mod_zw_secrets` (
   `id` int(10) UNSIGNED NOT NULL,
   `name` varchar(191) NOT NULL,
   `value_encrypted` text NOT NULL,
@@ -211,7 +255,7 @@ INSERT INTO `mod_zw_secrets` (`id`, `name`, `value_encrypted`, `last_rotated_at`
 -- Table structure for table `mod_zw_snippets`
 --
 
-CREATE TABLE `mod_zw_snippets` (
+CREATE TABLE IF NOT EXISTS `mod_zw_snippets` (
   `id` int(10) UNSIGNED NOT NULL,
   `name` varchar(255) NOT NULL,
   `slug` varchar(255) NOT NULL,
@@ -223,7 +267,7 @@ CREATE TABLE `mod_zw_snippets` (
 ) ENGINE=MyISAM DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 
 -- Table structure for table `mod_zw_cron_log`
-CREATE TABLE `mod_zw_cron_log` (
+CREATE TABLE IF NOT EXISTS `mod_zw_cron_log` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `job` VARCHAR(64) NOT NULL,
   `run_at` DATETIME NOT NULL,
@@ -247,7 +291,7 @@ INSERT INTO `mod_zw_snippets` (`id`, `name`, `slug`, `label`, `template_markdown
 -- Table structure for table `mod_zw_wp_connections`
 --
 
-CREATE TABLE `mod_zw_wp_connections` (
+CREATE TABLE IF NOT EXISTS `mod_zw_wp_connections` (
   `id` int(10) UNSIGNED NOT NULL,
   `service_id` int(11) NOT NULL,
   `site_url` varchar(500) NOT NULL,
@@ -266,7 +310,7 @@ CREATE TABLE `mod_zw_wp_connections` (
 -- Table structure for table `mod_zw_wp_events`
 --
 
-CREATE TABLE `mod_zw_wp_events` (
+CREATE TABLE IF NOT EXISTS `mod_zw_wp_events` (
   `id` int(10) UNSIGNED NOT NULL,
   `connection_id` int(10) UNSIGNED NOT NULL,
   `event_type` varchar(255) NOT NULL,
@@ -281,7 +325,7 @@ CREATE TABLE `mod_zw_wp_events` (
 -- Table structure for table `mod_zw_wp_metrics`
 --
 
-CREATE TABLE `mod_zw_wp_metrics` (
+CREATE TABLE IF NOT EXISTS `mod_zw_wp_metrics` (
   `id` int(10) UNSIGNED NOT NULL,
   `connection_id` int(10) UNSIGNED NOT NULL,
   `core_version` varchar(20) DEFAULT NULL,
@@ -298,6 +342,59 @@ CREATE TABLE `mod_zw_wp_metrics` (
   `last_check_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=MyISAM DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `mod_zw_cron_status`
+--
+
+CREATE TABLE IF NOT EXISTS `mod_zw_cron_status` (
+  `id` int(10) UNSIGNED NOT NULL,
+  `job` varchar(64) NOT NULL,
+  `last_run_at` timestamp NULL DEFAULT NULL,
+  `next_run_at` timestamp NULL DEFAULT NULL,
+  `is_running` tinyint(4) NOT NULL DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL
+) ENGINE=MyISAM DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `mod_zw_licenses`
+--
+
+CREATE TABLE IF NOT EXISTS `mod_zw_licenses` (
+  `id` int(10) UNSIGNED NOT NULL,
+  `service_id` int(11) NOT NULL,
+  `license_key` varchar(255) NOT NULL,
+  `domain` varchar(255) NOT NULL,
+  `status` enum('active','suspended','terminated','expired') NOT NULL DEFAULT 'active',
+  `last_validation_at` timestamp NULL DEFAULT NULL,
+  `validation_attempts` int(11) NOT NULL DEFAULT 0,
+  `validation_failures` int(11) NOT NULL DEFAULT 0,
+  `last_error` text DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL
+) ENGINE=MyISAM DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `mod_zw_sso_tokens`
+--
+
+CREATE TABLE IF NOT EXISTS `mod_zw_sso_tokens` (
+  `id` int(10) UNSIGNED NOT NULL,
+  `token` varchar(255) NOT NULL,
+  `service_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `user_type` enum('client','admin') NOT NULL DEFAULT 'client',
+  `expires_at` timestamp NOT NULL,
+  `used_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL
+) ENGINE=MyISAM DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
 --
 -- Indexes for dumped tables
 --
@@ -308,6 +405,15 @@ CREATE TABLE `mod_zw_wp_metrics` (
 ALTER TABLE `mod_zw_acl_roles`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `mod_zw_acl_roles_perm_key_unique` (`perm_key`);
+
+--
+-- Indexes for table `mod_zw_acl_permissions`
+--
+ALTER TABLE `mod_zw_acl_permissions`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `mod_zw_acl_permissions_admin_id_perm_key_index` (`admin_id`,`perm_key`),
+  ADD KEY `mod_zw_acl_permissions_role_id_perm_key_index` (`role_id`,`perm_key`),
+  ADD KEY `mod_zw_acl_permissions_granted_by_index` (`granted_by`);
 
 --
 -- Indexes for table `mod_zw_backups_status`
@@ -402,6 +508,33 @@ ALTER TABLE `mod_zw_wp_metrics`
   ADD KEY `mod_zw_wp_metrics_connection_id_last_check_at_index` (`connection_id`,`last_check_at`);
 
 --
+-- Indexes for table `mod_zw_cron_status`
+--
+ALTER TABLE `mod_zw_cron_status`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `mod_zw_cron_status_job_unique` (`job`),
+  ADD KEY `mod_zw_cron_status_next_run_at_index` (`next_run_at`);
+
+--
+-- Indexes for table `mod_zw_licenses`
+--
+ALTER TABLE `mod_zw_licenses`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `mod_zw_licenses_service_id_unique` (`service_id`),
+  ADD UNIQUE KEY `mod_zw_licenses_license_key_unique` (`license_key`),
+  ADD KEY `mod_zw_licenses_domain_status_index` (`domain`,`status`),
+  ADD KEY `mod_zw_licenses_last_validation_at_index` (`last_validation_at`);
+
+--
+-- Indexes for table `mod_zw_sso_tokens`
+--
+ALTER TABLE `mod_zw_sso_tokens`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `mod_zw_sso_tokens_token_unique` (`token`),
+  ADD KEY `mod_zw_sso_tokens_service_id_user_type_index` (`service_id`,`user_type`),
+  ADD KEY `mod_zw_sso_tokens_expires_at_index` (`expires_at`);
+
+--
 -- AUTO_INCREMENT for dumped tables
 --
 
@@ -409,7 +542,13 @@ ALTER TABLE `mod_zw_wp_metrics`
 -- AUTO_INCREMENT for table `mod_zw_acl_roles`
 --
 ALTER TABLE `mod_zw_acl_roles`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
+
+--
+-- AUTO_INCREMENT for table `mod_zw_acl_permissions`
+--
+ALTER TABLE `mod_zw_acl_permissions`
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
 
 --
 -- AUTO_INCREMENT for table `mod_zw_backups_status`
@@ -433,7 +572,7 @@ ALTER TABLE `mod_zw_health_checks`
 -- AUTO_INCREMENT for table `mod_zw_lb_accounts`
 --
 ALTER TABLE `mod_zw_lb_accounts`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
 
 --
 -- AUTO_INCREMENT for table `mod_zw_price_audit`
@@ -457,13 +596,13 @@ ALTER TABLE `mod_zw_price_rules`
 -- AUTO_INCREMENT for table `mod_zw_secrets`
 --
 ALTER TABLE `mod_zw_secrets`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
 
 --
 -- AUTO_INCREMENT for table `mod_zw_snippets`
 --
 ALTER TABLE `mod_zw_snippets`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
 
 --
 -- AUTO_INCREMENT for table `mod_zw_wp_connections`
@@ -481,6 +620,24 @@ ALTER TABLE `mod_zw_wp_events`
 -- AUTO_INCREMENT for table `mod_zw_wp_metrics`
 --
 ALTER TABLE `mod_zw_wp_metrics`
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `mod_zw_cron_status`
+--
+ALTER TABLE `mod_zw_cron_status`
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `mod_zw_licenses`
+--
+ALTER TABLE `mod_zw_licenses`
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `mod_zw_sso_tokens`
+--
+ALTER TABLE `mod_zw_sso_tokens`
   MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
 COMMIT;
 

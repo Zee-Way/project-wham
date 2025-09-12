@@ -20,7 +20,8 @@ class Account extends AbstractModel
         'api_key_secret_id',
         'is_default',
         'status',
-        'egress_ip'
+        'egress_ip',
+        'service_types'
     ];
     
     public static function findOrFail($id)
@@ -66,12 +67,55 @@ class Account extends AbstractModel
      */
     public static function fetchAll()
     {
-        $records = Capsule::table(static::$table)
-            ->where('status', '!=', 'deleted')
-            ->get();
-        return array_map(function($record) {
-            return (object)(array)$record;
-        }, (array)$records);
+        try {
+            // Try direct Capsule query first
+            $db = \WHMCS\Database\Capsule::connection();
+            $records = $db->table('mod_zw_lb_accounts')
+                ->where('status', '!=', 'deleted')
+                ->get();
+            
+            error_log('ZeeWay Account Debug: Direct query found ' . count($records) . ' records');
+            
+            // Convert stdClass objects to arrays and map column names for template compatibility
+            return array_map(function($record) {
+                $account = (array)$record;
+                
+                // Map database column names to template expected names
+                $account['name'] = $account['label']; // template expects 'name'
+                $account['is_test_mode'] = false; // default value, could be determined by reseller_id or other logic
+                
+                error_log('ZeeWay Account Debug: Processing account - ID: ' . $account['id'] . ', Label: ' . $account['label']);
+                
+                return $account;
+            }, (array)$records);
+            
+        } catch (Exception $e) {
+            error_log('ZeeWay Account Debug: Direct query failed, trying AbstractModel query: ' . $e->getMessage());
+            
+            // Fallback to parent class query method
+            try {
+                $records = static::query()
+                    ->where('status', '!=', 'deleted')
+                    ->get();
+                
+                error_log('ZeeWay Account Debug: AbstractModel query found ' . count($records) . ' records');
+                
+                // Convert stdClass objects to arrays and map column names for template compatibility
+                return array_map(function($record) {
+                    $account = (array)$record;
+                    
+                    // Map database column names to template expected names
+                    $account['name'] = $account['label']; // template expects 'name'
+                    $account['is_test_mode'] = false; // default value, could be determined by reseller_id or other logic
+                    
+                    return $account;
+                }, (array)$records);
+                
+            } catch (Exception $e2) {
+                error_log('ZeeWay Account Debug: Both query methods failed: ' . $e2->getMessage());
+                return [];
+            }
+        }
     }
     
     /**
@@ -205,5 +249,66 @@ class Account extends AbstractModel
             \logActivity('ZeeWay IP Check Failed: ' . $e->getMessage());
             return false;
         }
+    }
+    
+    /**
+     * Get supported service types as array
+     */
+    public function getServiceTypes()
+    {
+        if (empty($this->attributes['service_types'])) {
+            return [];
+        }
+        
+        $decoded = json_decode($this->attributes['service_types'], true);
+        return is_array($decoded) ? $decoded : [];
+    }
+    
+    /**
+     * Check if account supports a specific service type
+     */
+    public function supportsServiceType($serviceType)
+    {
+        $supportedTypes = $this->getServiceTypes();
+        return in_array($serviceType, $supportedTypes);
+    }
+    
+    /**
+     * Add service type support
+     */
+    public function addServiceType($serviceType)
+    {
+        $supportedTypes = $this->getServiceTypes();
+        if (!in_array($serviceType, $supportedTypes)) {
+            $supportedTypes[] = $serviceType;
+            $this->attributes['service_types'] = json_encode($supportedTypes);
+            $this->save();
+        }
+        return $this;
+    }
+    
+    /**
+     * Remove service type support
+     */
+    public function removeServiceType($serviceType)
+    {
+        $supportedTypes = $this->getServiceTypes();
+        $filtered = array_filter($supportedTypes, function($type) use ($serviceType) {
+            return $type !== $serviceType;
+        });
+        
+        $this->attributes['service_types'] = json_encode(array_values($filtered));
+        $this->save();
+        return $this;
+    }
+    
+    /**
+     * Set all supported service types
+     */
+    public function setServiceTypes(array $serviceTypes)
+    {
+        $this->attributes['service_types'] = json_encode($serviceTypes);
+        $this->save();
+        return $this;
     }
 }

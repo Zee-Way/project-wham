@@ -1,0 +1,266 @@
+/* ZeeWay Admin Licensing Dashboard Styles */
+
+/* Status Overview Cards */
+.licensing-overview {
+    margin-bottom: 25px;
+}
+
+.licensing-overview .panel {
+    margin-bottom: 0;
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.licensing-overview .panel-body {
+    padding: 20px;
+    text-align: center;
+}
+
+.licensing-overview .status-number {
+    font-size: 2.5em;
+    font-weight: bold;
+    line-height: 1;
+    margin-bottom: 5px;
+}
+
+.licensing-overview .status-label {
+    font-size: 0.9em;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #666;
+}
+
+/* Service License Cards */
+.service-licenses .panel {
+    transition: all 0.2s ease;
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.service-licenses .panel:hover {
+    box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+    transform: translateY(-1px);
+}
+
+.service-licenses .panel-heading {
+    border-bottom: 1px solid rgba(255,255,255,0.2);
+}
+
+.service-licenses .panel-title {
+    margin: 0;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.service-licenses .panel-title i {
+    margin-right: 8px;
+    width: 16px;
+    text-align: center;
+}
+
+.service-licenses .table-borderless td {
+    border: none !important;
+    padding: 5px 0;
+    vertical-align: middle;
+}
+
+.service-licenses .table-borderless td:first-child {
+    width: 40%;
+    color: #666;
+    font-size: 12px;
+}
+
+.service-licenses .table-borderless td:last-child {
+    font-size: 13px;
+}
+
+.service-licenses code {
+    background: rgba(0,0,0,0.05);
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 11px;
+    color: #333;
+}
+
+/* Server Information Panel */
+.server-info .list-group-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 15px;
+    border-left: none;
+    border-right: none;
+}
+
+.server-info .list-group-item:first-child {
+    border-top: none;
+}
+
+.server-info .list-group-item:last-child {
+    border-bottom: none;
+}
+
+.server-info .list-group-item strong {
+    color: #333;
+    font-weight: 600;
+}
+
+.server-info .list-group-item code {
+    background: rgba(0,0,0,0.05);
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 12px;
+    color: #666;
+    margin-left: 10px;
+}
+
+/* Action Buttons */
+.action-buttons {
+    margin: 25px 0;
+    text-align: center;
+}
+
+.action-buttons .btn {
+    margin: 0 10px 10px 0;
+    min-width: 120px;
+    font-weight: 500;
+}
+
+.action-buttons .btn i {
+    margin-right: 5px;
+}
+
+/* Validation Results */
+.validation-in-progress {
+    display: none;
+    text-align: center;
+    padding: 20px;
+    margin: 20px 0;
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 6px;
+}
+
+.validation-in-progress .fa-spin {
+    margin-right: 10px;
+    color: #007bff;
+}
+
+/* Alerts and Messages */
+.alert {
+    border-radius: 6px;
+    margin-bottom: 20px;
+}
+
+.alert strong {
+    font-weight: 600;
+}
+
+/* License Bypass Notice */
+.development-notice {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 15px;
+    border-radius: 6px;
+    margin-bottom: 20px;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+
+.development-notice h4 {
+    margin: 0 0 5px 0;
+    font-weight: 600;
+}
+
+.development-notice p {
+    margin: 0;
+    opacity: 0.9;
+}
+
+/* Modal Customizations */
+.modal-header {
+    background: #f8f9fa;
+    border-bottom: 1px solid #e9ecef;
+    border-radius: 6px 6px 0 0;
+}
+
+.modal-title {
+    font-weight: 600;
+    color: #333;
+}
+
+.modal-body pre {
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 4px;
+    padding: 15px;
+    font-size: 12px;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+/* Loading States */
+.btn-loading {
+    position: relative;
+    pointer-events: none;
+}
+
+.btn-loading:before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 16px;
+    height: 16px;
+    margin: -8px 0 0 -8px;
+    border: 2px solid transparent;
+    border-top: 2px solid #fff;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .licensing-overview .col-md-3 {
+        margin-bottom: 15px;
+    }
+    
+    .service-licenses .col-md-6 {
+        margin-bottom: 15px;
+    }
+    
+    .action-buttons .btn {
+        display: block;
+        width: 100%;
+        margin: 0 0 10px 0;
+    }
+    
+    .server-info .list-group-item {
+        flex-direction: column;
+        align-items: flex-start;
+        text-align: left;
+    }
+    
+    .server-info .list-group-item code {
+        margin-left: 0;
+        margin-top: 5px;
+    }
+}
+
+/* Print Styles */
+@media print {
+    .action-buttons,
+    .btn,
+    .modal {
+        display: none !important;
+    }
+    
+    .panel {
+        break-inside: avoid;
+    }
+}

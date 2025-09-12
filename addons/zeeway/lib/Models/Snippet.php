@@ -2,9 +2,11 @@
 
 namespace ZeeWay\Models;
 
+use ZeeWay\Models\AbstractModel;
 use WHMCS\Database\Capsule;
+use Exception;
 
-class Snippet extends \WHMCS\Model\AbstractModel
+class Snippet extends AbstractModel
 {
     protected static $table = 'mod_zw_snippets';
     

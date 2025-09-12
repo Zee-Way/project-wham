@@ -20,3 +20,8 @@ Files:
 - `12-qa_acceptance_and_timeline.md` — QA criteria, status and timeline
 
 If you'd like a different split or extra files (templates, migration plans, API contract), say which sections to extract next.
+
+Roadmap and scope update:
+
+- Parent addon now covers multiple LogicBoxes-backed services with a shared foundation (catalog, health, licensing). WordPress Hosting is implemented; Dedicated Servers, Cloud VPS, and Domain Registration are on the roadmap.
+- See `features/catalog/README.md` for dynamic plan selection, and `features/licensing/README.md` for per-service IP-based licensing.

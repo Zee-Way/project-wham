@@ -2,6 +2,7 @@
 
 namespace ZeeWay\Services;
 
+use Exception;
 use ZeeWay\Models\WpConnection;
 use ZeeWay\Models\WpMetrics;
 use ZeeWay\Models\WpEvents;
@@ -179,9 +180,9 @@ class WordPressService
             // Updates available
             $updateData = $this->makeRequest($baseUrl . '/wp-json/wp/v2/updates', $token);
             if ($updateData) {
-                $metrics['updates_core'] = count(array_filter($updateData, fn($u) => $u['type'] === 'core'));
-                $metrics['updates_plugins'] = count(array_filter($updateData, fn($u) => $u['type'] === 'plugin'));
-                $metrics['updates_themes'] = count(array_filter($updateData, fn($u) => $u['type'] === 'theme'));
+                $metrics['updates_core'] = count(array_filter($updateData, function($u) { return $u['type'] === 'core'; }));
+                $metrics['updates_plugins'] = count(array_filter($updateData, function($u) { return $u['type'] === 'plugin'; }));
+                $metrics['updates_themes'] = count(array_filter($updateData, function($u) { return $u['type'] === 'theme'; }));
             }
 
             // System info and configuration
@@ -190,23 +191,27 @@ class WordPressService
                 $metrics = array_merge($metrics, $systemData);
             }
         
-        // Security info and vulnerabilities
-        $securityData = $this->fetchSecurityInfo($baseUrl, $token);
-        if ($securityData) {
-            $metrics = array_merge($metrics, $securityData);
-        }
+            // Security info and vulnerabilities
+            $securityData = $this->fetchSecurityInfo($baseUrl, $token);
+            if ($securityData) {
+                $metrics = array_merge($metrics, $securityData);
+            }
         
-        // SSL/TLS Certificate info
-        $tlsData = $this->checkTlsCertificate($baseUrl);
-        if ($tlsData) {
-            $metrics['tls_days_left'] = $tlsData['days_left'];
-            $metrics['tls_valid'] = $tlsData['valid'];
-        }
+            // SSL/TLS Certificate info
+            $tlsData = $this->checkTlsCertificate($baseUrl);
+            if ($tlsData) {
+                $metrics['tls_days_left'] = $tlsData['days_left'];
+                $metrics['tls_valid'] = $tlsData['valid'];
+            }
         
-        // Check for XML-RPC and other security concerns
-        $securityConfig = $this->fetchSecurityConfig($baseUrl, $token);
-        if ($securityConfig) {
-            $metrics = array_merge($metrics, $securityConfig);
+            // Check for XML-RPC and other security concerns
+            $securityConfig = $this->fetchSecurityConfig($baseUrl, $token);
+            if ($securityConfig) {
+                $metrics = array_merge($metrics, $securityConfig);
+            }
+        } catch (Exception $e) {
+            // Log the error but return partial metrics if any were collected
+            error_log('WordPressService: Error fetching metrics: ' . $e->getMessage());
         }
         
         return $metrics;
@@ -624,7 +629,6 @@ class WordPressService
             return null;
         }
     }
-    }
     
     /**
      * Log events based on metric changes
@@ -761,6 +765,6 @@ class WordPressService
      */
     public static function generateOneTimeKey()
     {
-        return bin2hex(random_bytes(16));
+        return \bin2hex(\random_bytes(16));
     }
 }

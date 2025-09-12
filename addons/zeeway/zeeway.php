@@ -4,15 +4,22 @@ use Exception;
 use DateTime;
 use ZeeWay\Compat\WhmcsCompat;
 use ZeeWay\Services\DatabaseService;
+use WHMCS\Database\Capsule;
 
 // Module control point
 if (!defined("WHMCS")) {
     die("This file cannot be accessed directly");
 }
 
-// Set up WHMCS environment
-$whmcsRoot = dirname(dirname(dirname(__DIR__)));
-require_once $whmcsRoot . '/init.php';
+// Only include init.php if we're not already in a WHMCS context
+// This prevents function redeclaration errors
+if (!function_exists('getclientsdetails')) {
+    $whmcsRoot = dirname(dirname(dirname(__DIR__)));
+    $initPath = $whmcsRoot . '/init.php';
+    if (file_exists($initPath)) {
+        require_once $initPath;
+    }
+}
 
 // Register autoloader for ZeeWay classes
 spl_autoload_register(function ($class) {
@@ -37,58 +44,161 @@ require_once __DIR__ . '/lib/Database/MySQLMigration.php';
 // Load module configuration
 require_once __DIR__ . '/config.php';
 
+function zeeway_config()
+{
+    return [
+        'name' => 'Zee-Way WHAM',
+        'description' => 'Parent addon for LogicBoxes-backed hosting services with white-label management.',
+        'author' => 'Zee-Way',
+        'language' => 'english',
+        'version' => '1.0.0',
+        'access' => [
+            'Full Administrator' => true,
+            'Support Operator' => true,
+        ],
+        'fields' => [
+            'enable_client_diagnostics' => [
+                'FriendlyName' => 'Enable Client Diagnostics',
+                'Type' => 'yesno',
+                'Description' => 'Allow clients to run diagnostic tests on their services',
+                'Default' => 'yes'
+            ],
+            'enable_wordpress_connection' => [
+                'FriendlyName' => 'Enable WordPress Connection',
+                'Type' => 'yesno', 
+                'Description' => 'Enable WordPress health monitoring and connection features',
+                'Default' => 'yes'
+            ],
+            'backup_crosssell_enabled' => [
+                'FriendlyName' => 'Enable Backup Cross-sell',
+                'Type' => 'yesno',
+                'Description' => 'Show backup service recommendations to clients',
+                'Default' => 'yes'
+            ],
+            'debug_mode' => [
+                'FriendlyName' => 'Debug Mode',
+                'Type' => 'yesno',
+                'Description' => 'Enable detailed logging for debugging purposes',
+                'Default' => 'no'
+            ]
+        ]
+    ];
+}
+
 function zeeway_activate()
 {
     try {
+        $pdo = Capsule::connection()->getPdo(); // @intelephense-ignore-line
+        $isFirstTimeInstallation = false;
+        
+        // Check if this is a first-time installation by looking for key tables
+        $keyTables = ['mod_zw_acl_roles', 'mod_zw_lb_accounts', 'mod_zw_sla_thresholds'];
+        $existingTables = 0;
+        
+        foreach ($keyTables as $table) {
+            $stmt = $pdo->prepare("SHOW TABLES LIKE ?");
+            $stmt->execute([$table]);
+            if ($stmt->rowCount() > 0) {
+                $existingTables++;
+            }
+        }
+        
+        // If no key tables exist, this is a first-time installation
+        $isFirstTimeInstallation = ($existingTables === 0);
+        
+        // Always create/update table structures (CREATE TABLE IF NOT EXISTS statements)
         $sqlFile = __DIR__ . '/zeeway_whmcs.sql';
         if (file_exists($sqlFile)) {
             $sql = file_get_contents($sqlFile);
-            $pdo = \WHMCS\Database\Capsule::connection()->getPdo();
-            $pdo->exec($sql);
-        }
-        
-        // Check system requirements and warn about missing extensions
-        $requirements = \ZeeWay\Services\LicensingService::getSystemRequirementsReport();
-        
-        if (!$requirements['requirements_met']) {
-            $warnings = [];
-            if (!$requirements['sodium_loaded']) {
-                $warnings[] = 'php-sodium extension is required for source protection';
-            }
             
-            if (!empty($warnings)) {
-                $warningMessage = 'ZeeWay addon activated with warnings: ' . implode(', ', $warnings);
-                if (function_exists('logActivity')) {
-                    logActivity($warningMessage, 0);
+            // Split SQL into individual statements
+            $statements = array_filter(array_map('trim', explode(';', $sql)));
+            
+            foreach ($statements as $statement) {
+                if (empty($statement) || strpos($statement, '--') === 0) {
+                    continue; // Skip empty statements and comments
+                }
+                
+                // Only execute CREATE TABLE and ALTER TABLE statements
+                // Skip all INSERT statements - data will be seeded separately if needed
+                if (preg_match('/^\s*(CREATE\s+TABLE|ALTER\s+TABLE|CREATE\s+INDEX)/i', $statement)) {
+                    try {
+                        $pdo->exec($statement);
+                    } catch (\Exception $e) {
+                        // Log but don't fail on table creation errors (might already exist)
+                        if (function_exists('logActivity')) {
+                            logActivity('ZeeWay activation - table creation: ' . $e->getMessage(), 0);
+                        }
+                    }
                 }
             }
         }
         
-        // Initialize ACL system with default permissions
-        try {
-            $aclService = new \ZeeWay\Services\AclService();
-            $aclService->initialize();
-            
+        // Only seed data for first-time installations
+        if ($isFirstTimeInstallation) {
             if (function_exists('logActivity')) {
-                logActivity('ZeeWay ACL system initialized successfully', 0);
+                logActivity('ZeeWay: First-time installation detected, seeding default data', 0);
             }
-        } catch (\Exception $e) {
+            
+            // Initialize ACL system with default permissions
+            try {
+                $aclService = new \ZeeWay\Services\AclService();
+                $aclService->initialize();
+                
+                // Grant permissions to primary admin (usually admin ID 1)
+                $aclService->grantAllPermissionsToAdmin(1);
+                
+                // Grant permissions to Full Administrator and Support Operator roles
+                $aclService->setupModuleAccess();
+                
+                if (function_exists('logActivity')) {
+                    logActivity('ZeeWay ACL system initialized successfully', 0);
+                }
+            } catch (\Exception $e) {
+                if (function_exists('logActivity')) {
+                    logActivity('ZeeWay ACL initialization failed: ' . $e->getMessage(), 0);
+                }
+            }
+            
+            // Seed default SLA thresholds
+            try {
+                require_once __DIR__ . '/database/seeds/SlaThresholdSeeder.php';
+                \ZeeWay\Database\Seeds\SlaThresholdSeeder::run();
+                
+                if (function_exists('logActivity')) {
+                    logActivity('ZeeWay SLA thresholds seeded successfully', 0);
+                }
+            } catch (\Exception $e) {
+                if (function_exists('logActivity')) {
+                    logActivity('ZeeWay SLA seeding failed: ' . $e->getMessage(), 0);
+                }
+            }
+        } else {
             if (function_exists('logActivity')) {
-                logActivity('ZeeWay ACL initialization failed: ' . $e->getMessage(), 0);
+                logActivity('ZeeWay: Existing installation detected, skipping data seeding', 0);
             }
         }
         
-        // Seed default SLA thresholds
+        // Check system requirements and warn about missing extensions
         try {
-            require_once __DIR__ . '/database/seeds/SlaThresholdSeeder.php';
-            \ZeeWay\Database\Seeds\SlaThresholdSeeder::run();
+            $requirements = \ZeeWay\Services\LicensingService::getSystemRequirementsReport();
             
-            if (function_exists('logActivity')) {
-                logActivity('ZeeWay SLA thresholds seeded successfully', 0);
+            if (!$requirements['requirements_met']) {
+                $warnings = [];
+                if (!$requirements['sodium_loaded']) {
+                    $warnings[] = 'php-sodium extension is required for source protection';
+                }
+                
+                if (!empty($warnings)) {
+                    $warningMessage = 'ZeeWay addon activated with warnings: ' . implode(', ', $warnings);
+                    if (function_exists('logActivity')) {
+                        logActivity($warningMessage, 0);
+                    }
+                }
             }
         } catch (\Exception $e) {
             if (function_exists('logActivity')) {
-                logActivity('ZeeWay SLA seeding failed: ' . $e->getMessage(), 0);
+                logActivity('ZeeWay system requirements check failed: ' . $e->getMessage(), 0);
             }
         }
         
@@ -101,7 +211,141 @@ function zeeway_activate()
 
 function zeeway_deactivate()
 {
-    return ['status' => 'success', 'description' => 'ZeeWay addon deactivated'];
+    try {
+        // Clean up system/default data that can be safely recreated
+        // but preserve user-created data like accounts, secrets, etc.
+        
+        $pdo = Capsule::connection()->getPdo(); // @intelephense-ignore-line
+        
+        // List of tables to clean up (system data only)
+        $systemTablesToCleanup = [
+            'mod_zw_acl_roles',           // ACL permissions (recreated on activation)
+            'mod_zw_acl_admin_roles',     // Admin role assignments (recreated on activation)
+            'mod_zw_sla_thresholds'       // Default SLA thresholds (recreated on activation)
+        ];
+        
+        // List of tables to preserve (user data)
+        $userDataTablesToPreserve = [
+            'mod_zw_lb_accounts',         // User-created LogicBoxes accounts
+            'mod_zw_secrets',             // User-created secrets
+            'mod_zw_wp_connections',      // User-created WordPress connections
+            'mod_zw_backup_jobs',         // User backup configurations
+            'mod_zw_health_records',      // Health monitoring history
+            'mod_zw_smart_snippets'       // User-created snippets
+        ];
+        
+        $cleanupErrors = [];
+        
+        foreach ($systemTablesToCleanup as $table) {
+            try {
+                // Check if table exists before trying to clean it
+                $stmt = $pdo->prepare("SHOW TABLES LIKE ?");
+                $stmt->execute([$table]);
+                
+                if ($stmt->rowCount() > 0) {
+                    $deleteStmt = $pdo->prepare("DELETE FROM `{$table}`");
+                    $deleteStmt->execute();
+                    
+                    if (function_exists('logActivity')) {
+                        logActivity("ZeeWay deactivation: Cleaned up table {$table}", 0);
+                    }
+                }
+            } catch (\Exception $e) {
+                $cleanupErrors[] = "Failed to cleanup {$table}: " . $e->getMessage();
+                if (function_exists('logActivity')) {
+                    logActivity("ZeeWay deactivation error for {$table}: " . $e->getMessage(), 0);
+                }
+            }
+        }
+        
+        // Log preservation of user data
+        if (function_exists('logActivity')) {
+            $preservedTables = [];
+            foreach ($userDataTablesToPreserve as $table) {
+                try {
+                    $stmt = $pdo->prepare("SHOW TABLES LIKE ?");
+                    $stmt->execute([$table]);
+                    if ($stmt->rowCount() > 0) {
+                        $countStmt = $pdo->prepare("SELECT COUNT(*) FROM `{$table}`");
+                        $countStmt->execute();
+                        $count = $countStmt->fetchColumn();
+                        if ($count > 0) {
+                            $preservedTables[] = "{$table} ({$count} records)";
+                        }
+                    }
+                } catch (\Exception $e) {
+                    // Silently continue if table doesn't exist or can't be checked
+                }
+            }
+            
+            if (!empty($preservedTables)) {
+                logActivity('ZeeWay deactivation: Preserved user data in: ' . implode(', ', $preservedTables), 0);
+            }
+        }
+        
+        $message = 'ZeeWay addon deactivated successfully';
+        if (!empty($cleanupErrors)) {
+            $message .= ' (with some cleanup warnings - check activity log)';
+        }
+        
+        if (function_exists('logActivity')) {
+            logActivity($message, 0);
+        }
+        
+        return [
+            'status' => 'success', 
+            'description' => $message
+        ];
+        
+    } catch (\Exception $e) {
+        $errorMessage = 'ZeeWay deactivation failed: ' . $e->getMessage();
+        
+        if (function_exists('logActivity')) {
+            logActivity($errorMessage, 0);
+        }
+        
+        return [
+            'status' => 'error', 
+            'description' => $errorMessage
+        ];
+    }
+}
+
+/**
+ * Manual permission setup function - can be called via URL
+ * Example: /admin/configaddon.php?addon=zeeway&action=setup_permissions
+ */
+function zeeway_setup_permissions()
+{
+    try {
+        $aclService = new \ZeeWay\Services\AclService();
+        
+        // Get current admin ID
+        $adminId = $_SESSION['adminid'] ?? 1;
+        
+        // Grant all permissions to current admin
+        $result = $aclService->debugPermissionsForAdmin($adminId);
+        
+        // Also setup module access for all appropriate roles
+        $aclService->setupModuleAccess();
+        
+        // Get role info for debugging
+        $roleInfo = $aclService->getAdminRoleInfo();
+        
+        return [
+            'status' => 'success', 
+            'description' => 'Permissions setup completed',
+            'debug_info' => [
+                'current_admin_permissions' => $result,
+                'role_info' => $roleInfo
+            ]
+        ];
+    } catch (\Exception $e) {
+        return [
+            'status' => 'error', 
+            'description' => 'Permission setup failed: ' . $e->getMessage()
+        ];
+    }
 }
 
 function zeeway_upgrade($vars)
@@ -130,6 +374,18 @@ function zeeway_output(array $vars)
         }
         
         $action = $_GET['action'] ?? 'admin/dashboard';
+        
+        // Handle permission setup action
+        if ($action === 'setup_permissions') {
+            $result = zeeway_setup_permissions();
+            return [
+                'templatefile' => 'admin/debug',
+                'vars' => [
+                    'result' => $result,
+                    'action_performed' => 'Permission Setup'
+                ]
+            ];
+        }
         
         // Handle API requests
         if ($action === 'api' || strpos($action, 'api/') === 0) {

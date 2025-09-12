@@ -147,6 +147,10 @@ class Secret extends AbstractModel
         return floor(($rotationDate - time()) / 86400);
     }
     
+    /**
+     * Get secrets that need rotation
+     * @return \ZeeWay\Support\Collection
+     */
     public static function getSecretsNeedingRotation()
     {
         $now = date('Y-m-d H:i:s');
@@ -154,9 +158,11 @@ class Secret extends AbstractModel
             ->whereRaw('DATE_ADD(last_rotated_at, INTERVAL rotation_days DAY) <= ?', [$now])
             ->orWhereNull('last_rotated_at')
             ->get();
-        return array_map(function($row) {
+        $items = array_map(function($row) {
             return new static((array)$row);
         }, (array)$rows);
+        
+        return new \ZeeWay\Support\Collection($items);
     }
     
     public function getMaskedValue($showLength = 4)

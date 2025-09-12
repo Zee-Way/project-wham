@@ -11,8 +11,9 @@ Manage one or more LogicBoxes (LB) reseller accounts used by the module for prov
 ## Scope
 
 - CRUD for LB accounts in the admin UI.
-- Accounts are scoped by product group/brand and selectable in the provisioning module per order/service.
-- Mark exactly one account as default; used when a specific account isn’t provided.
+- Accounts are scoped by service sub-module and product group/brand; selectable in the provisioning module per order/service.
+- Mark exactly one default account per sub-module (e.g., WP, Dedicated, VPS, Domains); used when a specific account isn’t provided.
+- Product Module can override the default account for that product.
 - Test connectivity to LB API for a given account (auth + simple probe).
 - Record and surface egress IP and last validation time.
 

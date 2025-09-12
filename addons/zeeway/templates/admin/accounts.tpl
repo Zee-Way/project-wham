@@ -356,11 +356,55 @@ if (typeof window.whmcsTokenInjection !== 'undefined') {
 {literal}
 // Load current server IP
 $(document).ready(function() {
-    $.get('https://api.ipify.org', function(ip) {
-        $('#server-ip').text(ip);
-    }).fail(function() {
-        $('#server-ip').text('Unable to detect');
-    });
+    $('#server-ip').text('Detecting...');
+    
+    $.get('addonmodules.php?module=zeeway&action=ajax&method=get_server_ip')
+        .done(function(response) {
+            if (response.success) {
+                var ipText = response.ip;
+                if (response.method === 'local_development') {
+                    ipText += ' (Local Dev)';
+                } else if (response.method === 'server_environment') {
+                    ipText += ' (Server Env)';
+                }
+                $('#server-ip').text(ipText);
+                
+                // Show note if available
+                if (response.note) {
+                    $('#server-ip').attr('title', response.note);
+                }
+            } else {
+                var errorText = 'Unable to detect';
+                if (response.error) {
+                    errorText += ': ' + response.error;
+                }
+                $('#server-ip').text(errorText);
+                
+                // Show detailed help if available
+                var helpText = '';
+                if (response.help) {
+                    helpText += response.help + '\n\n';
+                }
+                if (response.suggestions && response.suggestions.length > 0) {
+                    helpText += 'Suggestions:\n• ' + response.suggestions.join('\n• ');
+                }
+                if (helpText) {
+                    $('#server-ip').attr('title', helpText);
+                }
+                
+                // Log debug info to console for troubleshooting
+                if (response.debug || response.config) {
+                    console.log('Server IP Detection Debug Info:', {
+                        debug: response.debug,
+                        config: response.config
+                    });
+                }
+            }
+        })
+        .fail(function(xhr, status, error) {
+            $('#server-ip').text('Connection failed');
+            console.error('Server IP detection failed:', status, error);
+        });
 });
 
 function editAccount(accountId) {

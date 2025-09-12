@@ -221,4 +221,46 @@ class AdminController
         
         return $actions;
     }
+
+    /**
+     * Handle AJAX requests
+     */
+    protected function ajaxAction()
+    {
+        $this->requirePermission('zeeway.admin_access');
+        
+        header('Content-Type: application/json');
+        
+        try {
+            $subaction = $_GET['subaction'] ?? $_POST['subaction'] ?? '';
+            
+            switch ($subaction) {
+                case 'get_stats':
+                    return json_encode([
+                        'success' => true,
+                        'data' => $this->getDashboardStats()
+                    ]);
+                    
+                case 'validate_settings':
+                    $settings = $_POST['settings'] ?? [];
+                    // TODO: Implement settings validation
+                    return json_encode([
+                        'success' => true,
+                        'valid' => true
+                    ]);
+                    
+                default:
+                    return json_encode([
+                        'success' => false,
+                        'error' => 'Unknown AJAX action: ' . $subaction
+                    ]);
+            }
+            
+        } catch (Exception $e) {
+            return json_encode([
+                'success' => false,
+                'error' => $e->getMessage()
+            ]);
+        }
+    }
 }

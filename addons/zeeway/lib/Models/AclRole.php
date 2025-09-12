@@ -280,7 +280,7 @@ class AclRole extends AbstractModel
         
         // Log the permission grant
         if (function_exists('logActivity')) {
-            logActivity("ZeeWay Permission Granted: $permKey to admin $adminId", null, $grantedBy);
+            logActivity("ZeeWay Permission Granted: $permKey to admin $adminId", null, ['admin_id' => $grantedBy]);
         }
         
         return true;
@@ -303,7 +303,7 @@ class AclRole extends AbstractModel
         if ($deleted) {
             // Log the permission revocation
             if (function_exists('logActivity')) {
-                logActivity("ZeeWay Permission Revoked: $permKey from admin $adminId", null, $revokedBy);
+                logActivity("ZeeWay Permission Revoked: $permKey from admin $adminId", null, ['admin_id' => $revokedBy]);
             }
         }
         

@@ -13,7 +13,7 @@ UI considerations:
 
 ## Scope
 
-* Settings groups: API, backups, health/probes, webhooks/notifications, pricing, feature flags.
+* Settings groups: API, backups, health/probes, webhooks/notifications, pricing, catalog, licensing, feature flags.
 * Validation for required fields; inline tests (e.g., API connectivity).
 * Import/export of settings (redacting secrets) for environment parity.
 
